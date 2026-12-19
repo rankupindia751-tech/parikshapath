@@ -19,7 +19,7 @@ const SSC_EXAMS = [
   { id: 'jht', name: 'SSC JHT', shortName: 'JHT', subtitle: 'Junior Hindi Translator CBT practice mock tests' },
 ];
 
-function getAdminTests() {
+function getLocalTests() {
   try {
     const raw = localStorage.getItem(KEY_TESTS);
     const parsed = raw ? JSON.parse(raw) : [];
@@ -29,7 +29,7 @@ function getAdminTests() {
   }
 }
 
-function getAdminThumbnails() {
+function getLocalThumbnails() {
   try {
     const raw = localStorage.getItem(KEY_THUMBS);
     const parsed = raw ? JSON.parse(raw) : {};
@@ -43,9 +43,17 @@ export default function HomeSection({
   searchQuery = '',
   onNavigate,
   onSelectExam,
+  tests = [],
+  thumbnails = {},
 }) {
-  const adminTests = useMemo(() => getAdminTests(), []);
-  const adminThumbs = useMemo(() => getAdminThumbnails(), []);
+  const localTests = useMemo(() => getLocalTests(), []);
+  const localThumbs = useMemo(() => getLocalThumbnails(), []);
+
+  const activeTests = Array.isArray(tests) && tests.length > 0 ? tests : localTests;
+  const activeThumbs = useMemo(
+    () => ({ ...localThumbs, ...(thumbnails && typeof thumbnails === 'object' ? thumbnails : {}) }),
+    [localThumbs, thumbnails]
+  );
 
   const filteredExams = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -154,8 +162,8 @@ export default function HomeSection({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {filteredExams.map((exam) => {
-            const thumb = adminThumbs[exam.id] || null;
-            const testCount = adminTests.filter(
+            const thumb = activeThumbs[exam.id] || null;
+            const testCount = activeTests.filter(
               (t) => (t.examId || '').toLowerCase() === exam.id
             ).length;
 
@@ -166,7 +174,7 @@ export default function HomeSection({
                 onClick={() => handleCategoryClick(exam)}
                 className="group text-left bg-white border border-slate-200 hover:border-[#1D4ED8] shadow-sm hover:shadow-md transition flex flex-col overflow-hidden rounded-none focus:outline-none"
               >
-                {/* 16:9 Thumbnail from Admin Panel */}
+                {/* 16:9 Thumbnail from Firestore / Admin Panel */}
                 <div className="relative w-full aspect-video bg-[#0F172A] overflow-hidden border-b border-slate-200">
                   {thumb ? (
                     <img
