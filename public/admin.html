@@ -446,7 +446,8 @@
     
     <script type="module">
       import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-      import { collection, deleteDoc, doc, getFirestore, onSnapshot, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+     import { collection, deleteDoc, doc, initializeFirestore, onSnapshot, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
 
       // Apni src/firebase.js wali config yahan check kar lo agar project alag ho
       const firebaseConfig = {
@@ -459,7 +460,11 @@
       };
 
       const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-      const db = getFirestore(app);
+      const db = initializeFirestore(app, {
+  experimentalForceLongPolling: true,
+  useFetchStreams: false,
+});
+
 
       const ADMIN_PIN = '5580';
       const AUTH_KEY = 'pariksha_path_admin_unlocked';
