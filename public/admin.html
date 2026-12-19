@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Panel | Pariksha Path</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body { font-family: 'Inter', system-ui, sans-serif; }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900 min-h-screen">
+    <!-- TOAST -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-950 text-white border-2 border-emerald-400 px-4 py-3 text-xs font-extrabold uppercase tracking-wider shadow-xl"></div>
+
+    <!-- LOCK SCREEN (PIN: 5580) -->
+    <div id="lockScreen" class="max-w-md mx-auto px-4 py-20">
+      <div class="bg-white border-2 border-slate-900 p-8">
+        <img
+          src="https://res.cloudinary.com/mqre1o3i/image/upload/v1797616012/Pariksha_Path_Academic_Emblem.png"
+          alt="Pariksha Path"
+          class="h-12 w-auto object-contain mb-3"
+        />
+        <p class="text-[11px] font-black uppercase tracking-widest text-indigo-600">
+          Pariksha Path Admin
+        </p>
+        <h1 class="text-2xl font-black text-slate-900 mt-1">Enter Secret Code</h1>
+        <p class="text-xs text-slate-600 mt-1">
+          Exam thumbnails, bulk mock tests aur UPI payments manage karne ke liye PIN daalein.
+        </p>
+
+        <form id="pinForm" class="mt-6 space-y-4">
+          <input
+            id="pinInput"
+            type="password"
+            placeholder="Enter 4-digit PIN"
+            autofocus
+            class="w-full border-2 border-slate-300 px-4 py-3 text-center text-lg font-black tracking-widest focus:outline-none focus:border-indigo-600"
+          />
+          <p id="pinError" class="hidden text-xs font-bold text-rose-600">
+            Wrong Secret Code! Dobara try karein.
+          </p>
+          <button
+            type="submit"
+            class="w-full bg-slate-900 hover:bg-indigo-600 text-white font-extrabold text-sm uppercase tracking-wider py-3 cursor-pointer"
+          >
+            Unlock Admin Dashboard
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="dashboard" class="hidden">
+      <header class="bg-slate-950 text-white border-b-4 border-indigo-600">
+        <div class="max-w-7xl mx-auto px-4 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img
+              src="https://res.cloudinary.com/mqre1o3i/image/upload/v1797616012/Pariksha_Path_Academic_Emblem.png"
+              alt="Pariksha Path"
+              class="h-10 w-auto object-contain shrink-0"
+            />
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                Admin Mode Active • Bilingual CBT Studio
+              </p>
+              <h1 class="text-2xl font-black">Pariksha Path Dashboard</h1>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="exportBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Export Backup
+            </button>
+            <label class="border border-slate-600 hover:border-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Import Backup
+              <input id="importInput" type="file" accept=".json" class="hidden" />
+            </label>
+            <a href="/" class="border border-slate-700 hover:border-white text-xs font-bold px-3.5 py-2.5">
+              Live Site
+            </a>
+            <button id="lockBtn" type="button" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Lock
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="max-w-7xl mx-auto px-4 py-7 space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Total Mock Tests</p>
+            <p id="statTests" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Total MCQs Bank</p>
+            <p id="statMcqs" class="text-2xl font-black text-indigo-600 mt-1">0</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Thumbnails Set</p>
+            <p id="statThumbs" class="text-2xl font-black text-emerald-600 mt-1">0 / 9</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Pending UPI</p>
+            <p id="statPending" class="text-2xl font-black text-amber-600 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 border-b-2 border-slate-200 pb-4">
+          <button data-tab="manageTab" class="tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Manage Tests & Bank
+          </button>
+          <button data-tab="bulkTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            1-Click Bulk Upload
+          </button>
+          <button data-tab="manualTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Manual Test & MCQ
+          </button>
+          <button data-tab="thumbnailsTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Exam Thumbnails
+          </button>
+          <button data-tab="paymentsTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            UPI Payments (<span id="pendingBadge">0</span>)
+          </button>
+        </div>
+
+        <!-- MANAGE TAB -->
+        <section id="manageTab" class="space-y-4">
+          <div class="bg-white border-2 border-slate-200 p-4 flex flex-wrap items-center gap-3">
+            <input id="searchTests" type="text" placeholder="Search test title or exam..." class="border border-slate-300 px-3.5 py-2 text-sm flex-1 min-w-[200px]" />
+            <select id="filterExam" class="exam-select border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" data-include-all="true"></select>
+            <button id="quickAddBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase px-4 py-2.5 cursor-pointer">
+              + Add Mock Test
+            </button>
+          </div>
+
+          <div class="bg-white border-2 border-slate-200 overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-900 text-white text-xs uppercase">
+                <tr>
+                  <th class="p-3">Exam</th>
+                  <th class="p-3">Title</th>
+                  <th class="p-3">Marking</th>
+                  <th class="p-3">MCQs</th>
+                  <th class="p-3">Access</th>
+                  <th class="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="testsBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+
+          <div id="questionDrawer" class="hidden bg-white border-2 border-slate-900 p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 id="drawerTitle" class="text-lg font-black text-slate-900">Questions</h3>
+              <button id="closeDrawer" type="button" class="text-xs font-extrabold uppercase text-rose-600 cursor-pointer">Close</button>
+            </div>
+            <div id="drawerList" class="space-y-3 max-h-[460px] overflow-y-auto"></div>
+          </div>
+        </section>
+
+        <!-- BULK UPLOAD TAB -->
+        <section id="bulkTab" class="hidden bg-white border-2 border-slate-900 p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-black text-slate-900">Bulk Mock Test Uploader</h2>
+              <p class="text-xs text-slate-600 mt-0.5">
+                JSON paste/upload karein ya Pipe format (<code class="bg-slate-100 px-1">Question | A | B | C | D | A/B/C/D | Hindi Q | Solution</code>) se saare questions ek saath add karein.
+              </p>
+            </div>
+            <button id="fillSampleBulkBtn" type="button" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold px-3.5 py-2 cursor-pointer">
+              Load 3 Sample Qs
+            </button>
+          </div>
+
+          <form id="bulkForm" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <select id="bulkExam" class="exam-select border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+              <input id="bulkTitle" type="text" required placeholder="Mock Test Title (e.g. CGL Tier-I Full #1)" class="lg:col-span-2 border border-slate-300 px-3.5 py-2.5 text-sm font-medium" />
+              <select id="bulkAccess" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                <option value="true">FREE TEST</option>
+                <option value="false">PAID TEST</option>
+              </select>
+              <select id="bulkFormat" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                <option value="auto">Auto Detect</option>
+                <option value="json">JSON</option>
+                <option value="pipe">Pipe Format</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <input id="bulkDuration" type="text" value="60 Min" placeholder="Duration" class="border border-slate-300 px-3 py-2 text-sm" />
+              <input id="bulkPosMarks" type="number" step="0.5" value="2" placeholder="+ Marks" class="border border-slate-300 px-3 py-2 text-sm" />
+              <input id="bulkNegMarks" type="number" step="0.25" value="0.5" placeholder="- Negative" class="border border-slate-300 px-3 py-2 text-sm" />
+              <label class="border border-dashed border-indigo-400 bg-indigo-50 text-indigo-800 text-xs font-extrabold flex items-center justify-center cursor-pointer px-3 py-2">
+                Upload .JSON / .TXT
+                <input id="bulkFileInput" type="file" accept=".json,.txt,.csv" class="hidden" />
+              </label>
+            </div>
+
+            <textarea
+              id="bulkPayload"
+              rows="9"
+              required
+              placeholder="Paste JSON array [...] OR one question per line:&#10;Capital of India? | Mumbai | New Delhi | Kolkata | Chennai | B | भारत की राजधानी क्या है? | New Delhi is the capital."
+              class="w-full border-2 border-slate-300 p-3.5 font-mono text-xs focus:outline-none focus:border-indigo-600"
+            ></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span id="bulkPreviewInfo" class="text-xs font-bold text-slate-600">0 questions detected</span>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm uppercase tracking-wider px-6 py-3 cursor-pointer">
+                Upload Entire Mock Test
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- MANUAL TAB -->
+        <section id="manualTab" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white border-2 border-slate-900 p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">1. Create Empty Mock Test</h2>
+            <form id="testForm" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <select id="examId" class="exam-select border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+                <select id="testAccess" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                  <option value="true">FREE TEST</option>
+                  <option value="false">PAID TEST</option>
+                </select>
+              </div>
+              <input id="testTitle" type="text" required placeholder="Mock Test Title" class="w-full border border-slate-300 px-3.5 py-2.5 text-sm" />
+              <div class="grid grid-cols-2 gap-3">
+                <input id="testDuration" type="text" value="60 Min" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="testTargetQ" type="number" value="100" class="border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <button type="submit" class="w-full bg-slate-900 hover:bg-indigo-600 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Create Mock Test
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white border-2 border-slate-200 p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">2. Add Single Bilingual MCQ</h2>
+            <form id="mcqForm" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <select id="mcqTestSelect" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white"></select>
+                <select id="mcqCorrect" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white">
+                  <option value="0">Correct: Option A</option>
+                  <option value="1">Correct: Option B</option>
+                  <option value="2">Correct: Option C</option>
+                  <option value="3">Correct: Option D</option>
+                </select>
+              </div>
+              <input id="mcqText" type="text" required placeholder="Question (English)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <input id="mcqTextHi" type="text" placeholder="Question (Hindi - Optional)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <input id="optA" type="text" required placeholder="Option A" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optB" type="text" required placeholder="Option B" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optC" type="text" required placeholder="Option C" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optD" type="text" required placeholder="Option D" class="border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <input id="mcqSolution" type="text" placeholder="Solution / Explanation (Optional)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Save MCQ to Test
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- THUMBNAILS TAB -->
+        <section id="thumbnailsTab" class="hidden space-y-5">
+          <div class="bg-white border-2 border-slate-900 p-6 space-y-4">
+            <div>
+              <h2 class="text-xl font-black text-slate-900">Exam Category Thumbnails (16:9)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Sabhi 9 SSC exam categories ke liye image file upload karein (auto-compressed) ya Cloudinary URL paste karein.
+              </p>
+            </div>
+
+            <form id="thumbForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Exam Category</label>
+                <select id="thumbExam" class="exam-select w-full border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Upload Image (JPG/PNG/WEBP)</label>
+                <input id="thumbFile" type="file" accept="image/*" class="w-full border border-slate-300 px-2.5 py-2 text-xs bg-slate-50" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Ya Image URL Paste Karein</label>
+                <input id="thumbUrl" type="url" placeholder="https://res.cloudinary.com/.../cgl.jpg" class="w-full border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Save Thumbnail
+              </button>
+            </form>
+          </div>
+
+          <div id="thumbGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- PAYMENTS TAB -->
+        <section id="paymentsTab" class="hidden bg-white border-2 border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-900 text-white text-xs uppercase">
+              <tr>
+                <th class="p-3">Student</th>
+                <th class="p-3">Plan</th>
+                <th class="p-3">UTR</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+
+    <!-- EDIT MOCK TEST MODAL -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+      <div class="bg-white border-2 border-slate-900 w-full max-w-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h3 class="text-lg font-black text-slate-900">Edit Mock Test</h3>
+          <button id="closeEditModal" type="button" class="text-xs font-extrabold uppercase text-rose-600 cursor-pointer">Close</button>
+        </div>
+        <form id="editTestForm" class="space-y-3">
+          <input id="editTestId" type="hidden" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="editExamId" class="exam-select border border-slate-300 px-3 py-2 text-sm font-semibold bg-white"></select>
+            <input id="editTitle" type="text" required class="sm:col-span-2 border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <input id="editDuration" type="text" class="border border-slate-300 px-3 py-2 text-sm" placeholder="60 Min" />
+            <input id="editPosMarks" type="number" step="0.5" class="border border-slate-300 px-3 py-2 text-sm" placeholder="+ Marks" />
+            <input id="editNegMarks" type="number" step="0.25" class="border border-slate-300 px-3 py-2 text-sm" placeholder="- Marks" />
+            <select id="editIsFree" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white">
+              <option value="true">FREE</option>
+              <option value="false">PAID</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Questions Bank (JSON Array)</label>
+            <textarea id="editQuestionsJson" rows="8" class="w-full border-2 border-slate-300 p-3 font-mono text-xs focus:outline-none focus:border-indigo-600"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button id="cancelEditModal" type="button" class="border border-slate-300 px-4 py-2 text-xs font-bold cursor-pointer">Cancel</button>
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      const ADMIN_PIN = '5580';
+      const KEY_TESTS = 'pariksha_path_admin_tests';
+      const KEY_PAYMENTS = 'pariksha_path_payments';
+      const KEY_THUMBS = 'pariksha_path_exam_thumbnails';
+      const EXAM_CATEGORIES = [
+        { id: 'cgl', name: 'SSC CGL' },
+        { id: 'chsl', name: 'SSC CHSL' },
+        { id: 'mts', name: 'SSC MTS' },
+        { id: 'gd', name: 'SSC GD Constable' },
+        { id: 'cpo', name: 'SSC CPO' },
+        { id: 'je', name: 'SSC JE' },
+        { id: 'steno', name: 'SSC Stenographer' },
+        { id: 'selection-post', name: 'Selection Post' },
+        { id: 'jht', name: 'SSC JHT' },
+      ];
+      let activeDrawerTestId = null;
+
+      function populateExamSelects() {
+        document.querySelectorAll('.exam-select').forEach((sel) => {
+          const includeAll = sel.dataset.includeAll === 'true';
+          const options = [
+            ...(includeAll ? ['<option value="all">All Exams (9)</option>'] : []),
+            ...EXAM_CATEGORIES.map((c) => `<option value="${c.id}">${c.name}</option>`),
+          ];
+          sel.innerHTML = options.join('');
+        });
+      }
+
+      const toast = (msg) => {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      };
+
+      const getTests = () => {
+        try { return JSON.parse(localStorage.getItem(KEY_TESTS)) || []; }
+        catch { return []; }
+      };
+      const saveTests = (list) => localStorage.setItem(KEY_TESTS, JSON.stringify(list));
+
+      const getThumbs = () => {
+        try { return JSON.parse(localStorage.getItem(KEY_THUMBS)) || {}; }
+        catch { return {}; }
+      };
+      const safeSaveThumbs = (map) => {
+        try {
+          localStorage.setItem(KEY_THUMBS, JSON.stringify(map));
+          return true;
+        } catch {
+          return false;
+        }
+      };
+
+      const getPayments = () => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(KEY_PAYMENTS));
+          if (Array.isArray(saved) && saved.length) return saved;
+        } catch {}
+        const defaults = [
+          { id: 'pay-1', student: 'Rahul Sharma', plan: 'SSC Plus Pass (₹199/yr)', utr: '435612349876', status: 'Pending' },
+          { id: 'pay-2', student: 'Priya Verma', plan: 'Pass Pro Max (₹399/yr)', utr: '435698761234', status: 'Approved' },
+        ];
+        localStorage.setItem(KEY_PAYMENTS, JSON.stringify(defaults));
+        return defaults;
+      };
+      const savePayments = (list) => localStorage.setItem(KEY_PAYMENTS, JSON.stringify(list));
+
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const active = b.dataset.tab === tabId;
+          b.className = active
+            ? 'tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer'
+            : 'tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer';
+        });
+        ['manageTab', 'bulkTab', 'manualTab', 'thumbnailsTab', 'paymentsTab'].forEach((id) => {
+          document.getElementById(id).classList.toggle('hidden', id !== tabId);
+        });
+      }
+
+      function compressImageFile(file, maxWidth = 1280, quality = 0.78) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = () => {
+              const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+              const width = Math.max(1, Math.round(img.width * scale));
+              const height = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return resolve(String(reader.result || ''));
+              ctx.drawImage(img, 0, 0, width, height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderThumbnails() {
+        const thumbs = getThumbs();
+        const setCount = EXAM_CATEGORIES.filter((c) => Boolean(thumbs[c.id])).length;
+        document.getElementById('statThumbs').textContent = `${setCount} / ${EXAM_CATEGORIES.length}`;
+
+        document.getElementById('thumbGrid').innerHTML = EXAM_CATEGORIES.map((cat) => {
+          const src = thumbs[cat.id];
+          return `
+            <div class="bg-white border-2 border-slate-200 flex flex-col justify-between">
+              <div class="aspect-video w-full bg-slate-900 border-b-2 border-slate-200 overflow-hidden flex items-center justify-center">
+                ${
+                  src
+                    ? `<img src="${src}" alt="${cat.name}" class="w-full h-full object-cover" />`
+                    : `<span class="text-xs font-black uppercase tracking-widest text-slate-400">No Thumbnail • ${cat.name}</span>`
+                }
+              </div>
+              <div class="p-4 flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-sm font-black text-slate-900">${cat.name}</p>
+                  <p class="text-[11px] font-semibold text-slate-500">${src ? 'Custom 16:9 Uploaded' : 'Default Fallback'}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="selectExamForThumb('${cat.id}')" class="bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 cursor-pointer">Edit</button>
+                  ${src ? `<button onclick="removeThumb('${cat.id}')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove</button>` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      window.selectExamForThumb = (id) => {
+        document.getElementById('thumbExam').value = id;
+        document.getElementById('thumbFile').focus();
+      };
+      window.removeThumb = (id) => {
+        const thumbs = getThumbs();
+        delete thumbs[id];
+        safeSaveThumbs(thumbs);
+        renderThumbnails();
+        toast('Thumbnail removed');
+      };
+
+      document.getElementById('thumbForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const examId = document.getElementById('thumbExam').value;
+        const fileInput = document.getElementById('thumbFile');
+        const urlInput = document.getElementById('thumbUrl').value.trim();
+
+        let finalSrc = urlInput;
+        if (fileInput.files && fileInput.files[0]) {
+          try {
+            finalSrc = await compressImageFile(fileInput.files[0]);
+          } catch {
+            return alert('Image process nahi ho payi. Dusri image ya URL try karein.');
+          }
+        }
+
+        if (!finalSrc) {
+          return alert('Image file upload karein ya valid URL daalein.');
+        }
+
+        const thumbs = getThumbs();
+        thumbs[examId] = finalSrc;
+
+        if (!safeSaveThumbs(thumbs)) {
+          return alert('Storage limit full ho gayi hai. Purani thumbnails remove karein ya Cloudinary URL use karein.');
+        }
+
+        fileInput.value = '';
+        document.getElementById('thumbUrl').value = '';
+        renderThumbnails();
+        toast(`${examId.toUpperCase()} thumbnail saved!`);
+      });
+
+      function parseAnswerIndex(ans) {
+        if (typeof ans === 'number') return Math.min(Math.max(ans, 0), 3);
+        const s = String(ans || 'A').trim().toUpperCase();
+        const map = { A: 0, B: 1, C: 2, D: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+        return map[s] ?? 0;
+      }
+
+      function parseBulkQuestions(raw, mode) {
+        const text = raw.trim();
+        if (!text) return [];
+        const tryJson = () => {
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : parsed.questions || [];
+          return arr.map((item) => ({
+            question: item.question || item.q || '',
+            questionHi: item.questionHi || item.q_hi || '',
+            options: item.options || [item.a, item.b, item.c, item.d] || [],
+            correctIndex: parseAnswerIndex(item.correctIndex ?? item.answer ?? 0),
+            solution: item.solution || item.explanation || '',
+          })).filter((q) => q.question && q.options.length >= 2);
+        };
+        const tryPipe = () =>
+          text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
+            const p = line.split('|').map((x) => x.trim());
+            if (p.length < 6) return null;
+            return {
+              question: p[0],
+              options: [p[1], p[2], p[3], p[4]],
+              correctIndex: parseAnswerIndex(p[5]),
+              questionHi: p[6] || '',
+              solution: p[7] || '',
+            };
+          }).filter(Boolean);
+
+        if (mode === 'json') return tryJson();
+        if (mode === 'pipe') return tryPipe();
+        try { return tryJson(); } catch { return tryPipe(); }
+      }
+
+      function updateBulkPreview() {
+        const raw = document.getElementById('bulkPayload').value;
+        const mode = document.getElementById('bulkFormat').value;
+        try {
+          const qs = parseBulkQuestions(raw, mode);
+          document.getElementById('bulkPreviewInfo').textContent = `${qs.length} valid questions ready`;
+        } catch {
+          document.getElementById('bulkPreviewInfo').textContent = 'Invalid JSON/Pipe format';
+        }
+      }
+
+      function renderAll() {
+        renderThumbnails();
+        const tests = getTests();
+        const payments = getPayments();
+        const totalMcqs = tests.reduce((sum, t) => sum + (t.questionsBank || []).length, 0);
+        const pendingCount = payments.filter((p) => p.status === 'Pending').length;
+
+        document.getElementById('statTests').textContent = tests.length;
+        document.getElementById('statMcqs').textContent = totalMcqs;
+        document.getElementById('statPending').textContent = pendingCount;
+        document.getElementById('pendingBadge').textContent = pendingCount;
+
+        const mcqSelect = document.getElementById('mcqTestSelect');
+        mcqSelect.innerHTML = tests.length
+          ? tests.map((t) => `<option value="${t.id}">${t.examName} — ${t.title}</option>`).join('')
+          : '<option value="">Pehle ek Mock Test banayein</option>';
+
+        const qSearch = (document.getElementById('searchTests').value || '').toLowerCase();
+        const fExam = document.getElementById('filterExam').value;
+        const filtered = tests.filter((t) => {
+          const matchExam = fExam === 'all' || t.examId === fExam;
+          const matchText = !qSearch || `${t.title} ${t.examName}`.toLowerCase().includes(qSearch);
+          return matchExam && matchText;
+        });
+
+        document.getElementById('testsBody').innerHTML = filtered.length
+          ? filtered.map((t) => `
+              <tr class="hover:bg-slate-50">
+                <td class="p-3 font-bold">${(t.examName || t.examId || '').toUpperCase()}</td>
+                <td class="p-3 font-semibold">${t.title} <span class="text-xs text-slate-400">(${t.duration || '60 Min'})</span></td>
+                <td class="p-3 text-xs font-semibold text-slate-600">+${t.posMarks ?? 2} / -${t.negMarks ?? 0.5}</td>
+                <td class="p-3 font-bold text-indigo-600">${(t.questionsBank || []).length} Qs</td>
+                <td class="p-3">
+                  <button onclick="toggleAccess('${t.id}')" class="text-[10px] font-black uppercase px-2 py-0.5 border cursor-pointer ${
+                    t.isFree ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-amber-50 text-amber-800 border-amber-300'
+                  }">${t.isFree ? 'FREE' : 'PAID'}</button>
+                </td>
+                <td class="p-3 text-right space-x-2 whitespace-nowrap">
+                  <button onclick="openDrawer('${t.id}')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">View Qs</button>
+                  <button onclick="openEditModal('${t.id}')" class="text-xs font-bold text-amber-700 hover:underline cursor-pointer">Edit</button>
+                  <button onclick="duplicateTest('${t.id}')" class="text-xs font-bold text-slate-700 hover:underline cursor-pointer">Clone</button>
+                  <button onclick="deleteTest('${t.id}')" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">Delete</button>
+                </td>
+              </tr>
+            `).join('')
+          : '<tr><td colspan="6" class="p-6 text-center text-slate-500 text-xs font-semibold">Koi mock test nahi mila.</td></tr>';
+
+        document.getElementById('paymentsBody').innerHTML = payments.map((p) => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold">${p.student}</td>
+            <td class="p-3 text-xs font-semibold">${p.plan}</td>
+            <td class="p-3 font-mono text-xs">${p.utr}</td>
+            <td class="p-3">
+              <span class="text-[10px] font-black uppercase px-2 py-0.5 border ${
+                p.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                : p.status === 'Rejected' ? 'bg-rose-50 text-rose-700 border-rose-300'
+                : 'bg-amber-50 text-amber-800 border-amber-300'
+              }">${p.status}</span>
+            </td>
+            <td class="p-3 text-right space-x-1">
+              <button onclick="setPayStatus('${p.id}','Approved')" class="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 cursor-pointer">Approve</button>
+              <button onclick="setPayStatus('${p.id}','Rejected')" class="bg-rose-600 text-white text-[11px] font-bold px-2.5 py-1 cursor-pointer">Reject</button>
+            </td>
+          </tr>
+        `).join('');
+
+        if (activeDrawerTestId) renderDrawer(activeDrawerTestId);
+      }
+
+      function renderDrawer(testId) {
+        const test = getTests().find((t) => t.id === testId);
+        if (!test) return;
+        const drawer = document.getElementById('questionDrawer');
+        drawer.classList.remove('hidden');
+        document.getElementById('drawerTitle').textContent = `${test.title} — ${(test.questionsBank || []).length} Questions`;
+        const list = test.questionsBank || [];
+        document.getElementById('drawerList').innerHTML = list.length
+          ? list.map((q, idx) => `
+              <div class="border border-slate-200 p-3.5 bg-slate-50">
+                <div class="flex items-start justify-between gap-3">
+                  <p class="text-sm font-bold text-slate-900">Q${idx + 1}. ${q.question}</p>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="editQuestionInline('${test.id}', ${idx})" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">Edit</button>
+                    <button onclick="deleteQuestion('${test.id}', ${idx})" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">Remove</button>
+                  </div>
+                </div>
+                ${q.questionHi ? `<p class="text-xs text-slate-600 mt-0.5">${q.questionHi}</p>` : ''}
+                <div class="grid grid-cols-2 gap-1.5 mt-2 text-xs">
+                  ${(q.options || []).map((opt, i) => `
+                    <span class="px-2 py-1 border ${i === q.correctIndex ? 'bg-emerald-50 border-emerald-500 text-emerald-900 font-bold' : 'bg-white border-slate-200 text-slate-700'}">
+                      ${['A','B','C','D'][i]}. ${opt}
+                    </span>
+                  `).join('')}
+                </div>
+                ${q.solution ? `<p class="text-[11px] text-indigo-700 mt-2 font-medium">Sol: ${q.solution}</p>` : ''}
+              </div>
+            `).join('')
+          : '<p class="text-xs text-slate-500">Is test mein abhi questions nahi hain.</p>';
+      }
+
+      window.openEditModal = (id) => {
+        const test = getTests().find((t) => t.id === id);
+        if (!test) return;
+        document.getElementById('editTestId').value = test.id;
+        document.getElementById('editExamId').value = test.examId || 'cgl';
+        document.getElementById('editTitle').value = test.title || '';
+        document.getElementById('editDuration').value = test.duration || '60 Min';
+        document.getElementById('editPosMarks').value = test.posMarks ?? 2;
+        document.getElementById('editNegMarks').value = test.negMarks ?? 0.5;
+        document.getElementById('editIsFree').value = String(Boolean(test.isFree));
+        document.getElementById('editQuestionsJson').value = JSON.stringify(test.questionsBank || [], null, 2);
+        document.getElementById('editModal').classList.remove('hidden');
+      };
+
+      function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
+      document.getElementById('closeEditModal').addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditModal').addEventListener('click', closeEditModal);
+
+      document.getElementById('editTestForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editTestId').value;
+        let bank = [];
+        try {
+          bank = JSON.parse(document.getElementById('editQuestionsJson').value || '[]');
+          if (!Array.isArray(bank)) throw new Error();
+        } catch {
+          return alert('Questions Bank valid JSON Array hona chahiye.');
+        }
+
+        const examId = document.getElementById('editExamId').value;
+        const examObj = EXAM_CATEGORIES.find((c) => c.id === examId);
+        const posMarks = Number(document.getElementById('editPosMarks').value) || 2;
+        const updated = getTests().map((t) =>
+          t.id === id
+            ? {
+                ...t,
+                examId,
+                examName: examObj?.name || examId.toUpperCase(),
+                title: document.getElementById('editTitle').value.trim(),
+                duration: document.getElementById('editDuration').value.trim() || '60 Min',
+                posMarks,
+                negMarks: Number(document.getElementById('editNegMarks').value) || 0.5,
+                isFree: document.getElementById('editIsFree').value === 'true',
+                questionsBank: bank,
+                questions: bank.length || t.questions || 0,
+                marks: (bank.length || t.questions || 0) * posMarks,
+              }
+            : t
+        );
+        saveTests(updated);
+        closeEditModal();
+        renderAll();
+        toast('Mock test updated!');
+      });
+
+      window.editQuestionInline = (testId, idx) => {
+        const tests = getTests();
+        const test = tests.find((t) => t.id === testId);
+        const q = test?.questionsBank?.[idx];
+        if (!q) return;
+        const newQ = prompt('Edit Question:', q.question);
+        if (newQ === null) return;
+        const newAns = prompt('Correct Option (A/B/C/D):', ['A', 'B', 'C', 'D'][q.correctIndex] || 'A');
+        q.question = newQ.trim() || q.question;
+        q.correctIndex = parseAnswerIndex(newAns ?? q.correctIndex);
+        saveTests(tests);
+        renderAll();
+        toast('Question updated');
+      };
+
+      window.openDrawer = (id) => { activeDrawerTestId = id; renderDrawer(id); };
+      window.deleteQuestion = (testId, idx) => {
+        if (!confirm('Yeh question remove karna hai?')) return;
+        saveTests(getTests().map((t) => t.id === testId ? { ...t, questionsBank: (t.questionsBank || []).filter((_, i) => i !== idx) } : t));
+        renderAll();
+        toast('Question removed');
+      };
+      window.toggleAccess = (id) => {
+        saveTests(getTests().map((t) => (t.id === id ? { ...t, isFree: !t.isFree } : t)));
+        renderAll();
+        toast('Access updated');
+      };
+      window.duplicateTest = (id) => {
+        const src = getTests().find((t) => t.id === id);
+        if (!src) return;
+        saveTests([{ ...src, id: 'custom-' + Date.now(), title: src.title + ' (Copy)' }, ...getTests()]);
+        renderAll();
+        toast('Mock test cloned');
+      };
+      window.deleteTest = (id) => {
+        if (!confirm('Kya aap sure hain ki yeh mock test remove karna hai?')) return;
+        saveTests(getTests().filter((t) => t.id !== id));
+        if (activeDrawerTestId === id) {
+          activeDrawerTestId = null;
+          document.getElementById('questionDrawer').classList.add('hidden');
+        }
+        renderAll();
+        toast('Mock test removed');
+      };
+      window.setPayStatus = (id, status) => {
+        savePayments(getPayments().map((p) => (p.id === id ? { ...p, status } : p)));
+        renderAll();
+        toast(`Payment ${status}`);
+      };
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById('quickAddBtn').addEventListener('click', () => switchTab('bulkTab'));
+
+      document.getElementById('closeDrawer').addEventListener('click', () => {
+        activeDrawerTestId = null;
+        document.getElementById('questionDrawer').classList.add('hidden');
+      });
+
+      document.getElementById('pinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('pinInput').value === ADMIN_PIN) {
+          document.getElementById('lockScreen').classList.add('hidden');
+          document.getElementById('dashboard').classList.remove('hidden');
+          document.getElementById('pinError').classList.add('hidden');
+          document.getElementById('pinInput').value = '';
+          renderAll();
+        } else {
+          document.getElementById('pinError').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('lockBtn').addEventListener('click', () => {
+        document.getElementById('dashboard').classList.add('hidden');
+        document.getElementById('lockScreen').classList.remove('hidden');
+      });
+
+      document.getElementById('searchTests').addEventListener('input', renderAll);
+      document.getElementById('filterExam').addEventListener('change', renderAll);
+      document.getElementById('bulkPayload').addEventListener('input', updateBulkPreview);
+      document.getElementById('bulkFormat').addEventListener('change', updateBulkPreview);
+
+      document.getElementById('fillSampleBulkBtn').addEventListener('click', () => {
+        document.getElementById('bulkTitle').value = 'SSC CGL Tier-I Bulk Mock #1';
+        document.getElementById('bulkPayload').value = [
+          'Who is known as the Father of the Indian Constitution? | Mahatma Gandhi | Dr. B.R. Ambedkar | Jawaharlal Nehru | Sardar Patel | B | भारतीय संविधान के जनक किसे कहा जाता है? | Dr. B.R. Ambedkar chaired the Drafting Committee.',
+          'SI unit of electric current is? | Volt | Ohm | Ampere | Watt | C | विद्युत धारा का SI मात्रक क्या है? | Ampere (A).',
+          'Which gas is most abundant in Earth atmosphere? | Oxygen | Carbon Dioxide | Nitrogen | Argon | C | पृथ्वी के वायुमंडल में सबसे अधिक गैस कौन सी है? | Nitrogen is ~78%.',
+        ].join('\n');
+        updateBulkPreview();
+      });
+
+      document.getElementById('bulkFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        document.getElementById('bulkPayload').value = await file.text();
+        updateBulkPreview();
+      });
+
+      document.getElementById('bulkForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const examId = document.getElementById('bulkExam').value;
+        const examObj = EXAM_CATEGORIES.find((c) => c.id === examId);
+        const title = document.getElementById('bulkTitle').value.trim();
+        const isFree = document.getElementById('bulkAccess').value === 'true';
+        const mode = document.getElementById('bulkFormat').value;
+        const duration = document.getElementById('bulkDuration').value.trim() || '60 Min';
+        const posMarks = Number(document.getElementById('bulkPosMarks').value) || 2;
+        const negMarks = Number(document.getElementById('bulkNegMarks').value) || 0.5;
+
+        let questionsBank = [];
+        try {
+          questionsBank = parseBulkQuestions(document.getElementById('bulkPayload').value, mode);
+        } catch {
+          return alert('Invalid JSON/Pipe format.');
+        }
+        if (!questionsBank.length) return alert('Kam se kam 1 valid question paste/upload karein.');
+
+        const newTest = {
+          id: 'custom-' + Date.now(),
+          examId,
+          examName: examObj?.name || examId.toUpperCase(),
+          title,
+          duration,
+          posMarks,
+          negMarks,
+          isFree,
+          questions: questionsBank.length,
+          marks: questionsBank.length * posMarks,
+          questionsBank,
+        };
+        saveTests([newTest, ...getTests()]);
+        document.getElementById('bulkTitle').value = '';
+        document.getElementById('bulkPayload').value = '';
+        updateBulkPreview();
+        renderAll();
+        switchTab('manageTab');
+        toast(`Uploaded ${questionsBank.length} MCQs!`);
+      });
+
+      document.getElementById('testForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const examId = document.getElementById('examId').value;
+        const examObj = EXAM_CATEGORIES.find((c) => c.id === examId);
+        const title = document.getElementById('testTitle').value.trim();
+        const isFree = document.getElementById('testAccess').value === 'true';
+        const duration = document.getElementById('testDuration').value.trim() || '60 Min';
+        const targetQ = Number(document.getElementById('testTargetQ').value) || 100;
+        const newTest = {
+          id: 'custom-' + Date.now(),
+          examId,
+          examName: examObj?.name || examId.toUpperCase(),
+          title,
+          duration,
+          posMarks: 2,
+          negMarks: 0.5,
+          isFree,
+          questions: targetQ,
+          marks: targetQ * 2,
+          questionsBank: [],
+        };
+        saveTests([newTest, ...getTests()]);
+        document.getElementById('testTitle').value = '';
+        renderAll();
+        toast('Empty mock test created');
+      });
+
+      document.getElementById('mcqForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const testId = document.getElementById('mcqTestSelect').value;
+        if (!testId) return alert('Pehle ek mock test banayein.');
+        const q = {
+          question: document.getElementById('mcqText').value.trim(),
+          questionHi: document.getElementById('mcqTextHi').value.trim(),
+          options: [
+            document.getElementById('optA').value.trim(),
+            document.getElementById('optB').value.trim(),
+            document.getElementById('optC').value.trim(),
+            document.getElementById('optD').value.trim(),
+          ],
+          correctIndex: Number(document.getElementById('mcqCorrect').value) || 0,
+          solution: document.getElementById('mcqSolution').value.trim(),
+        };
+        saveTests(getTests().map((t) => {
+          if (t.id !== testId) return t;
+          const bank = [...(t.questionsBank || []), q];
+          return { ...t, questionsBank: bank, questions: bank.length, marks: bank.length * (t.posMarks ?? 2) };
+        }));
+        ['mcqText', 'mcqTextHi', 'optA', 'optB', 'optC', 'optD', 'mcqSolution'].forEach((id) => {
+          document.getElementById(id).value = '';
+        });
+        renderAll();
+        toast('MCQ added!');
+      });
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify({
+          tests: getTests(),
+          thumbnails: getThumbs(),
+          payments: getPayments(),
+        }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'pariksha-path-backup.json';
+        a.click();
+      });
+
+      document.getElementById('importInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (Array.isArray(data.tests)) saveTests(data.tests);
+          if (data.thumbnails && typeof data.thumbnails === 'object') safeSaveThumbs(data.thumbnails);
+          if (Array.isArray(data.payments)) savePayments(data.payments);
+          renderAll();
+          toast('Backup imported!');
+        } catch {
+          alert('Invalid backup JSON file.');
+        }
+      });
+
+      populateExamSelects();
+    </script>
+  </body>
+</html>
