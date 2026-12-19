@@ -12,7 +12,6 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
-// Kisi bhi format (array, object, string) se valid questions nikalta hai
 function extractArrayFromValue(val) {
   if (!val) return [];
   if (typeof val === 'string') {
@@ -36,7 +35,6 @@ function extractArrayFromValue(val) {
   return [];
 }
 
-// LocalStorage se saare possible uploaded tests scan karta hai
 function findQuestionsInLocalStorage(targetTest) {
   try {
     const targetId = String(targetTest?.id ?? targetTest?._id ?? targetTest?.testId ?? '');
@@ -68,10 +66,9 @@ function findQuestionsInLocalStorage(targetTest) {
         continue;
       }
 
-      // Case 1: Array of tests (e.g. [{ id, title, questionsBank: [...] }, ...])
       if (Array.isArray(parsed)) {
-        // Agar seedha questions ka array ho
-        const looksLikeQuestion = parsed[0] && (parsed[0].question || parsed[0].q || parsed[0].options || parsed[0].text);
+        const looksLikeQuestion =
+          parsed[0] && (parsed[0].question || parsed[0].q || parsed[0].options || parsed[0].text);
         if (looksLikeQuestion) {
           return {
             title: targetTest?.title || targetTest?.name || 'Mock Test',
@@ -79,7 +76,6 @@ function findQuestionsInLocalStorage(targetTest) {
           };
         }
 
-        // Tests ke array mein se match dhoondo
         for (const t of parsed) {
           if (!t || typeof t !== 'object') continue;
           const qList = extractArrayFromValue(t);
@@ -97,7 +93,6 @@ function findQuestionsInLocalStorage(targetTest) {
         }
       }
 
-      // Case 2: Object map (e.g. { "cgl-1": [...] } or { tests: [...] })
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         if (Array.isArray(parsed.tests)) {
           for (const t of parsed.tests) {
@@ -114,7 +109,10 @@ function findQuestionsInLocalStorage(targetTest) {
               return { title: targetTest?.title || subVal?.title || 'Mock Test', questions: qList };
             }
             if (!fallbackFound) {
-              fallbackFound = { title: targetTest?.title || subVal?.title || 'Mock Test', questions: qList };
+              fallbackFound = {
+                title: targetTest?.title || subVal?.title || 'Mock Test',
+                questions: qList,
+              };
             }
           }
         }
@@ -172,16 +170,14 @@ function formatTime(totalSeconds) {
 }
 
 export default function CbtTestEngine(props) {
-  // Parent alag-alag prop names bhej sakta hai (test, activeTest, selectedTest, mockTest)
   const incomingTest = props.test || props.activeTest || props.selectedTest || props.mockTest || {};
   const onExit = props.onExit || props.onBack || props.onClose;
   const onSubmit = props.onSubmit;
   const onComplete = props.onComplete;
 
   const { title: resolvedTitle, questions } = useMemo(() => {
-    // 1. Pehle direct prop se questions nikaalo
     const directList =
-      extractArrayFromValue(incomingTest?.questionsBank) .length > 0
+      extractArrayFromValue(incomingTest?.questionsBank).length > 0
         ? extractArrayFromValue(incomingTest?.questionsBank)
         : extractArrayFromValue(incomingTest?.questions).length > 0
           ? extractArrayFromValue(incomingTest?.questions)
@@ -194,7 +190,6 @@ export default function CbtTestEngine(props) {
       };
     }
 
-    // 2. Agar prop khali ho, to localStorage se auto-scan karke dhoondo
     const scanned = findQuestionsInLocalStorage(incomingTest);
     if (scanned && scanned.questions.length > 0) {
       return {
@@ -249,6 +244,7 @@ export default function CbtTestEngine(props) {
     setCurrentIndex(idx);
     setVisited((prev) => ({ ...prev, [idx]: true }));
     setShowPalette(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectOption = (optIdx) => {
@@ -390,8 +386,9 @@ export default function CbtTestEngine(props) {
   const markedCount = Object.values(marked).filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
-      <header className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30">
+    <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
+      {/* Top Bar (hamesha upar dikhega) */}
+      <header className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
         <div className="min-w-0">
           <h1 className="text-sm sm:text-base font-bold truncate">{resolvedTitle}</h1>
           <p className="text-xs text-slate-300 truncate">
@@ -417,6 +414,7 @@ export default function CbtTestEngine(props) {
             type="button"
             onClick={() => setShowPalette((prev) => !prev)}
             className="lg:hidden p-1.5 border border-slate-600 hover:bg-slate-800"
+            aria-label="Toggle Question Palette"
           >
             {showPalette ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -431,9 +429,10 @@ export default function CbtTestEngine(props) {
         </div>
       </header>
 
-      <div className="flex-1 flex relative">
-        <main className="flex-1 p-4 sm:p-6 flex flex-col max-w-4xl mx-auto w-full">
-          <div className="bg-white border border-slate-200 p-4 sm:p-6 shadow-sm flex-1 flex flex-col">
+      {/* Middle Area (sirf yeh scroll hoga) */}
+      <div className="flex-1 flex min-h-0 relative">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-6 pb-24">
+          <div className="max-w-4xl mx-auto bg-white border border-slate-200 p-4 sm:p-6 shadow-sm">
             <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
               <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200">
                 {currentQuestion.subject}
@@ -449,7 +448,7 @@ export default function CbtTestEngine(props) {
                 : currentQuestion.question}
             </div>
 
-            <div className="mt-6 space-y-3">
+            <div className="mt-5 space-y-3">
               {currentQuestion.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
                 const letter = String.fromCharCode(65 + idx);
@@ -478,70 +477,14 @@ export default function CbtTestEngine(props) {
                 );
               })}
             </div>
-
-            <div className="mt-auto pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleToggleMark}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border ${
-                    isMarked
-                      ? 'bg-purple-600 text-white border-purple-600'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  <Flag className="w-4 h-4" />
-                  {isMarked ? 'Marked' : 'Mark Review'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClearResponse}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Clear
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleGoTo(safeIndex - 1)}
-                  disabled={safeIndex === 0}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 disabled:opacity-40"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  Prev
-                </button>
-
-                {safeIndex < questions.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => handleGoTo(safeIndex + 1)}
-                    className="inline-flex items-center gap-1 px-4 py-2 text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
-                  >
-                    Next
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleFinalSubmit}
-                    className="inline-flex items-center gap-1 px-4 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
-                  >
-                    Finish Test
-                  </button>
-                )}
-              </div>
-            </div>
           </div>
         </main>
 
+        {/* Question Palette Sidebar */}
         <aside
           className={`${
-            showPalette ? 'fixed inset-y-0 right-0 z-40 flex' : 'hidden'
-          } lg:flex flex-col w-72 bg-white border-l border-slate-200 p-4 shadow-lg lg:shadow-none`}
+            showPalette ? 'fixed inset-y-0 right-0 z-[60] flex' : 'hidden'
+          } lg:flex flex-col w-72 bg-white border-l border-slate-200 p-4 shadow-lg lg:shadow-none shrink-0`}
         >
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-900">Question Palette</h3>
@@ -595,6 +538,64 @@ export default function CbtTestEngine(props) {
           </button>
         </aside>
       </div>
+
+      {/* Fixed Bottom Action Bar (Prev / Next hamesha dikhega) */}
+      <footer className="bg-white border-t border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between gap-2 shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleToggleMark}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border ${
+              isMarked
+                ? 'bg-purple-600 text-white border-purple-600'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <Flag className="w-4 h-4" />
+            <span className="hidden sm:inline">{isMarked ? 'Marked' : 'Mark Review'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleClearResponse}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span className="hidden sm:inline">Clear</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleGoTo(safeIndex - 1)}
+            disabled={safeIndex === 0}
+            className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 disabled:opacity-40"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Prev
+          </button>
+
+          {safeIndex < questions.length - 1 ? (
+            <button
+              type="button"
+              onClick={() => handleGoTo(safeIndex + 1)}
+              className="inline-flex items-center gap-1 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
+            >
+              Next
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleFinalSubmit}
+              className="inline-flex items-center gap-1 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              Finish Test
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }
