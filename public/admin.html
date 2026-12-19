@@ -443,634 +443,168 @@
       </div>
     </div>
 
-    <script>
+    
+    <script type="module">
+      import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+      import { collection, deleteDoc, doc, getFirestore, onSnapshot, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+      // Apni src/firebase.js wali config yahan check kar lo agar project alag ho
+      const firebaseConfig = {
+        apiKey: 'AIzaSyDAO337s0ef0qLxNZh8guJ7Sa0AEm_W_w0',
+        authDomain: 'pariksha-path-mocktest-app.firebaseapp.com',
+        projectId: 'pariksha-path-mocktest-app',
+        storageBucket: 'pariksha-path-mocktest-app.firebasestorage.app',
+        messagingSenderId: '475131650536',
+        appId: '1:475131650536:web:d7136dcf2a8550af11c45d',
+      };
+
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
       const ADMIN_PIN = '5580';
       const AUTH_KEY = 'pariksha_path_admin_unlocked';
-      const KEY_TESTS = 'pariksha_path_admin_tests';
-      const KEY_PAYMENTS = 'pariksha_path_payments';
-      const KEY_THUMBS = 'pariksha_path_exam_thumbnails';
       const EXAM_CATEGORIES = [
-        { id: 'cgl', name: 'SSC CGL' },
-        { id: 'chsl', name: 'SSC CHSL' },
-        { id: 'mts', name: 'SSC MTS' },
-        { id: 'gd', name: 'SSC GD Constable' },
-        { id: 'cpo', name: 'SSC CPO' },
-        { id: 'je', name: 'SSC JE' },
-        { id: 'steno', name: 'SSC Stenographer' },
-        { id: 'selection-post', name: 'Selection Post' },
-        { id: 'jht', name: 'SSC JHT' },
+        { id: 'cgl', name: 'SSC CGL' }, { id: 'chsl', name: 'SSC CHSL' }, { id: 'mts', name: 'SSC MTS' },
+        { id: 'gd', name: 'SSC GD Constable' }, { id: 'cpo', name: 'SSC CPO' }, { id: 'je', name: 'SSC JE' },
+        { id: 'steno', name: 'SSC Stenographer' }, { id: 'selection-post', name: 'Selection Post' }, { id: 'jht', name: 'SSC JHT' },
       ];
-      let activeDrawerTestId = null;
 
-      function escapeHtml(val) {
-        return String(val ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
-      }
-
-      function getExamName(id) {
-        return EXAM_CATEGORIES.find((c) => c.id === id)?.name || String(id || 'SSC').toUpperCase();
-      }
-
-      function parseDurationMinutes(duration) {
-        const match = String(duration || '').match(/\d+/);
-        const mins = match ? Number(match[0]) : 60;
-        return Number.isFinite(mins) && mins > 0 ? mins : 60;
-      }
+      let testsCache = [], thumbsCache = {}, paymentsCache = [], activeDrawerTestId = null;
+      const esc = (v) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const examName = (id) => EXAM_CATEGORIES.find((c) => c.id === id)?.name || String(id || 'SSC').toUpperCase();
+      const parseMins = (d) => { const n = Number(String(d || '').match(/\d+/)?.[0] || 60); return n > 0 ? n : 60; };
+      const toast = (m) => { const el = document.getElementById('toast'); el.textContent = m; el.classList.remove('hidden'); clearTimeout(window.__t); window.__t = setTimeout(() => el.classList.add('hidden'), 2400); };
 
       function populateExamSelects() {
         document.querySelectorAll('.exam-select').forEach((sel) => {
-          const includeAll = sel.dataset.includeAll === 'true';
-          const options = [
-            ...(includeAll ? ['<option value="all">All Exams (9)</option>'] : []),
-            ...EXAM_CATEGORIES.map((c) => `<option value="${c.id}">${c.name}</option>`),
-          ];
-          sel.innerHTML = options.join('');
+          const all = sel.dataset.includeAll === 'true' ? ['<option value="all">All Exams (9)</option>'] : [];
+          sel.innerHTML = all.concat(EXAM_CATEGORIES.map((c) => `<option value="${c.id}">${c.name}</option>`)).join('');
         });
       }
-
-      const toast = (msg) => {
-        const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        clearTimeout(window.__toastTimer);
-        window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
-      };
-
-      const getTests = () => {
-        try { return JSON.parse(localStorage.getItem(KEY_TESTS)) || []; }
-        catch { return []; }
-      };
-      const saveTests = (list) => localStorage.setItem(KEY_TESTS, JSON.stringify(list));
-
-      const getThumbs = () => {
-        try { return JSON.parse(localStorage.getItem(KEY_THUMBS)) || {}; }
-        catch { return {}; }
-      };
-      const safeSaveThumbs = (map) => {
-        try {
-          localStorage.setItem(KEY_THUMBS, JSON.stringify(map));
-          return true;
-        } catch {
-          return false;
-        }
-      };
-
-      const getPayments = () => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(KEY_PAYMENTS));
-          if (Array.isArray(saved) && saved.length) return saved;
-        } catch {}
-        const defaults = [
-          { id: 'pay-1', student: 'Rahul Sharma', plan: 'SSC Plus Pass (₹199/yr)', utr: '435612349876', status: 'Pending' },
-          { id: 'pay-2', student: 'Priya Verma', plan: 'Pass Pro Max (₹399/yr)', utr: '435698761234', status: 'Approved' },
-        ];
-        localStorage.setItem(KEY_PAYMENTS, JSON.stringify(defaults));
-        return defaults;
-      };
-      const savePayments = (list) => localStorage.setItem(KEY_PAYMENTS, JSON.stringify(list));
 
       function switchTab(tabId) {
         document.querySelectorAll('.tab-btn').forEach((b) => {
           const active = b.dataset.tab === tabId;
-          b.className = active
-            ? 'tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer'
-            : 'tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer';
+          b.className = active ? 'tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer' : 'tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer';
         });
-        ['manageTab', 'bulkTab', 'manualTab', 'thumbnailsTab', 'paymentsTab'].forEach((id) => {
-          document.getElementById(id).classList.toggle('hidden', id !== tabId);
-        });
+        ['manageTab','bulkTab','manualTab','thumbnailsTab','paymentsTab'].forEach((id) => document.getElementById(id).classList.toggle('hidden', id !== tabId));
       }
 
-      function compressImageFile(file, maxWidth = 1280, quality = 0.78) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = reject;
-          reader.onload = () => {
-            const img = new Image();
-            img.onerror = reject;
-            img.onload = () => {
-              const scale = Math.min(1, maxWidth / (img.width || maxWidth));
-              const width = Math.max(1, Math.round(img.width * scale));
-              const height = Math.max(1, Math.round(img.height * scale));
-              const canvas = document.createElement('canvas');
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              if (!ctx) return resolve(String(reader.result || ''));
-              ctx.drawImage(img, 0, 0, width, height);
-              resolve(canvas.toDataURL('image/jpeg', quality));
-            };
-            img.src = String(reader.result || '');
-          };
-          reader.readAsDataURL(file);
-        });
+      function startListeners() {
+        onSnapshot(collection(db, 'tests'), (s) => { testsCache = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderStats(); renderTests(); populateMcqSelect(); });
+        onSnapshot(collection(db, 'examThumbnails'), (s) => { thumbsCache = {}; s.forEach((d) => { const x = d.data() || {}; thumbsCache[d.id] = x.src || x.url || ''; }); renderThumbs(); });
+        onSnapshot(collection(db, 'payments'), (s) => { paymentsCache = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderStats(); renderPayments(); });
       }
 
-      function renderThumbnails() {
-        const thumbs = getThumbs();
-        const setCount = EXAM_CATEGORIES.filter((c) => Boolean(thumbs[c.id])).length;
-        document.getElementById('statThumbs').textContent = `${setCount} / ${EXAM_CATEGORIES.length}`;
+      function renderStats() {
+        const mcqs = testsCache.reduce((sum, t) => sum + (Array.isArray(t.questions) ? t.questions.length : 0), 0);
+        const pending = paymentsCache.filter((p) => String(p.status).toLowerCase() === 'pending').length;
+        document.getElementById('statTests').textContent = String(testsCache.length);
+        document.getElementById('statMcqs').textContent = String(mcqs);
+        document.getElementById('statPending').textContent = String(pending);
+        document.getElementById('pendingBadge').textContent = String(pending);
+      }
 
+      function renderTests() {
+        const q = (document.getElementById('searchTests').value || '').trim().toLowerCase();
+        const f = document.getElementById('filterExam').value || 'all';
+        const rows = testsCache.filter((t) => (f === 'all' || t.examId === f) && (!q || String(t.title || '').toLowerCase().includes(q) || examName(t.examId).toLowerCase().includes(q)));
+        document.getElementById('testsBody').innerHTML = rows.length ? rows.map((t) => `
+          <tr>
+            <td class="p-3 font-bold">${esc(examName(t.examId))}</td>
+            <td class="p-3 font-semibold">${esc(t.title || 'Untitled')}</td>
+            <td class="p-3 text-xs">+${t.positiveMarks ?? 2} / -${t.negativeMarks ?? 0.5}</td>
+            <td class="p-3 font-bold">${Array.isArray(t.questions) ? t.questions.length : 0}</td>
+            <td class="p-3 text-xs font-black">${t.isFree !== false ? 'FREE' : 'PAID'}</td>
+            <td class="p-3 text-right space-x-2">
+              <button type="button" onclick="window.openEditTest('${t.id}')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">Edit</button>
+              <button type="button" onclick="window.deleteTest('${t.id}')" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">Delete</button>
+            </td>
+          </tr>`).join('') : '<tr><td colspan="6" class="p-4 text-center text-slate-500">No cloud tests yet.</td></tr>';
+      }
+
+      function populateMcqSelect() {
+        const sel = document.getElementById('mcqTestSelect');
+        sel.innerHTML = testsCache.length ? testsCache.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join('') : '<option value="">Create test first</option>';
+      }
+
+      function renderThumbs() {
+        const count = EXAM_CATEGORIES.filter((c) => Boolean(thumbsCache[c.id])).length;
+        document.getElementById('statThumbs').textContent = `${count} / 9`;
         document.getElementById('thumbGrid').innerHTML = EXAM_CATEGORIES.map((cat) => {
-          const src = thumbs[cat.id];
-          return `
-            <div class="bg-white border-2 border-slate-200 flex flex-col justify-between">
-              <div class="aspect-video w-full bg-slate-900 border-b-2 border-slate-200 overflow-hidden flex items-center justify-center">
-                ${
-                  src
-                    ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(cat.name)}" class="w-full h-full object-cover" />`
-                    : `<span class="text-xs font-black uppercase tracking-widest text-slate-400">No Thumbnail • ${escapeHtml(cat.name)}</span>`
-                }
-              </div>
-              <div class="p-4 flex items-center justify-between gap-2">
-                <div>
-                  <p class="text-sm font-black text-slate-900">${escapeHtml(cat.name)}</p>
-                  <p class="text-[11px] font-semibold text-slate-500">${src ? 'Custom 16:9 Uploaded' : 'Default Fallback'}</p>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button type="button" onclick="selectExamForThumb('${cat.id}')" class="bg-slate-900 hover:bg-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 cursor-pointer">Edit</button>
-                  ${src ? `<button type="button" onclick="removeThumb('${cat.id}')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove</button>` : ''}
-                </div>
-              </div>
-            </div>
-          `;
+          const src = thumbsCache[cat.id];
+          return `<div class="bg-white border-2 border-slate-200"><div class="aspect-video bg-slate-900 overflow-hidden">${src ? `<img src="${esc(src)}" class="w-full h-full object-cover"/>` : ''}</div><div class="p-4 flex justify-between items-center"><span class="text-sm font-black">${esc(cat.name)}</span><button type="button" onclick="window.removeThumb('${cat.id}')" class="text-xs font-bold text-rose-600 cursor-pointer">Remove</button></div></div>`;
         }).join('');
       }
 
-      window.selectExamForThumb = (id) => {
-        document.getElementById('thumbExam').value = id;
-        document.getElementById('thumbFile').focus();
-      };
-      window.removeThumb = (id) => {
-        const thumbs = getThumbs();
-        delete thumbs[id];
-        safeSaveThumbs(thumbs);
-        renderThumbnails();
-        toast('Thumbnail removed');
+      function renderPayments() {
+        document.getElementById('paymentsBody').innerHTML = paymentsCache.length ? paymentsCache.map((p) => `
+          <tr>
+            <td class="p-3 font-bold">${esc(p.student || p.userEmail || 'Student')}</td>
+            <td class="p-3">${esc(p.plan || 'Pass')}</td>
+            <td class="p-3 font-mono text-xs">${esc(p.utr || '-')}</td>
+            <td class="p-3 font-black text-xs">${esc(p.status || 'Pending')}</td>
+            <td class="p-3 text-right space-x-2">
+              <button type="button" onclick="window.setPay('${p.id}','Approved')" class="bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 cursor-pointer">Approve</button>
+              <button type="button" onclick="window.setPay('${p.id}','Rejected')" class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 cursor-pointer">Reject</button>
+            </td>
+          </tr>`).join('') : '<tr><td colspan="5" class="p-4 text-center text-slate-500">No payments yet.</td></tr>';
+      }
+
+      window.removeThumb = (id) => deleteDoc(doc(db, 'examThumbnails', id)).then(() => toast('Removed'));
+      window.deleteTest = (id) => confirm('Delete test?') && deleteDoc(doc(db, 'tests', id)).then(() => toast('Deleted'));
+      window.setPay = (id, status) => updateDoc(doc(db, 'payments', id), { status }).then(() => toast(status));
+      window.openEditTest = (id) => {
+        const t = testsCache.find((x) => x.id === id); if (!t) return;
+        editTestId.value = t.id; editExamId.value = t.examId || 'cgl'; editTitle.value = t.title || '';
+        editDuration.value = t.duration || '60 Min'; editPosMarks.value = t.positiveMarks ?? 2; editNegMarks.value = t.negativeMarks ?? 0.5;
+        editIsFree.value = String(t.isFree !== false); editQuestionsJson.value = JSON.stringify(t.questions || [], null, 2);
+        editModal.classList.remove('hidden');
       };
 
       document.getElementById('thumbForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const examId = document.getElementById('thumbExam').value;
-        const fileInput = document.getElementById('thumbFile');
-        const urlInput = document.getElementById('thumbUrl').value.trim();
-
-        let finalSrc = urlInput;
-        if (fileInput.files && fileInput.files[0]) {
-          try {
-            finalSrc = await compressImageFile(fileInput.files[0]);
-          } catch {
-            return alert('Image process nahi ho payi. Dusri image ya URL try karein.');
-          }
-        }
-
-        if (!finalSrc) {
-          return alert('Image file upload karein ya valid URL daalein.');
-        }
-
-        const thumbs = getThumbs();
-        thumbs[examId] = finalSrc;
-
-        if (!safeSaveThumbs(thumbs)) {
-          return alert('Storage limit full ho gayi hai. Purani thumbnails remove karein ya Cloudinary URL use karein.');
-        }
-
-        fileInput.value = '';
-        document.getElementById('thumbUrl').value = '';
-        renderThumbnails();
-        toast(`${examId.toUpperCase()} thumbnail saved!`);
+        const examId = thumbExam.value, file = thumbFile.files?.[0];
+        let src = thumbUrl.value.trim();
+        if (file) src = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.onerror = rej; r.readAsDataURL(file); });
+        if (!src) return alert('Image ya URL do');
+        await setDoc(doc(db, 'examThumbnails', examId), { src, updatedAt: new Date().toISOString() }, { merge: true });
+        thumbFile.value = ''; thumbUrl.value = ''; toast('Thumbnail synced');
       });
 
-      function parseAnswerIndex(ans) {
-        if (typeof ans === 'number') return Math.min(Math.max(ans, 0), 3);
-        const s = String(ans || 'A').trim().toUpperCase();
-        const map = { A: 0, B: 1, C: 2, D: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
-        return map[s] ?? 0;
-      }
-
-      function parseBulkQuestions(raw, mode) {
-        const text = raw.trim();
-        if (!text) return [];
-        const tryJson = () => {
-          const parsed = JSON.parse(text);
-          const arr = Array.isArray(parsed) ? parsed : parsed.questions || [];
-          return arr.map((item) => ({
-            question: item.question || item.q || '',
-            questionHi: item.questionHi || item.q_hi || '',
-            options: item.options || [item.a, item.b, item.c, item.d] || [],
-            correctIndex: parseAnswerIndex(item.correctIndex ?? item.answer ?? 0),
-            solution: item.solution || item.explanation || '',
-          })).filter((q) => q.question && q.options.length >= 2);
-        };
-        const tryPipe = () =>
-          text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((line) => {
-            const p = line.split('|').map((x) => x.trim());
-            if (p.length < 6) return null;
-            return {
-              question: p[0],
-              options: [p[1], p[2], p[3], p[4]],
-              correctIndex: parseAnswerIndex(p[5]),
-              questionHi: p[6] || '',
-              solution: p[7] || '',
-            };
-          }).filter(Boolean);
-
-        if (mode === 'json') return tryJson();
-        if (mode === 'pipe') return tryPipe();
-        try { return tryJson(); } catch { return tryPipe(); }
-      }
-
-      function updateBulkPreview() {
-        const raw = document.getElementById('bulkPayload').value;
-        const mode = document.getElementById('bulkFormat').value;
-        try {
-          const qs = parseBulkQuestions(raw, mode);
-          document.getElementById('bulkPreviewInfo').textContent = `${qs.length} valid questions ready`;
-        } catch {
-          document.getElementById('bulkPreviewInfo').textContent = 'Invalid JSON/Pipe format';
-        }
-      }
-
-      function renderDrawer(testId) {
-        const drawer = document.getElementById('questionDrawer');
-        const test = getTests().find((t) => t.id === testId);
-        if (!test) {
-          drawer.classList.add('hidden');
-          return;
-        }
-        activeDrawerTestId = testId;
-        const bank = test.questionsBank || [];
-        document.getElementById('drawerTitle').textContent = `${test.title} (${bank.length} MCQs)`;
-        document.getElementById('drawerList').innerHTML = bank.length
-          ? bank.map((q, idx) => `
-              <div class="border border-slate-200 p-3.5 bg-slate-50 space-y-1.5">
-                <div class="flex items-start justify-between gap-3">
-                  <p class="text-xs font-black text-slate-900">Q${idx + 1}. ${escapeHtml(q.question)}</p>
-                  <button type="button" onclick="deleteQuestion('${test.id}', ${idx})" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer">Delete</button>
-                </div>
-                ${q.questionHi ? `<p class="text-xs text-slate-600">${escapeHtml(q.questionHi)}</p>` : ''}
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs pt-1">
-                  ${(q.options || []).map((opt, oIdx) => `
-                    <div class="px-2.5 py-1 border ${oIdx === q.correctIndex ? 'border-emerald-600 bg-emerald-50 font-bold text-emerald-900' : 'border-slate-200 bg-white text-slate-700'}">
-                      ${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}
-                    </div>
-                  `).join('')}
-                </div>
-                ${q.solution ? `<p class="text-[11px] text-indigo-700 font-semibold pt-1">Sol: ${escapeHtml(q.solution)}</p>` : ''}
-              </div>
-            `).join('')
-          : '<p class="text-xs text-slate-500">Is test mein abhi koi question nahi hai.</p>';
-        drawer.classList.remove('hidden');
-      }
-
-      window.deleteQuestion = (testId, qIdx) => {
-        const tests = getTests().map((t) => {
-          if (t.id !== testId) return t;
-          const bank = [...(t.questionsBank || [])];
-          bank.splice(qIdx, 1);
-          return { ...t, questionsBank: bank, questionsCount: bank.length };
-        });
-        saveTests(tests);
-        renderAll();
-        renderDrawer(testId);
-        toast('Question deleted');
-      };
-
-      window.openQuestionDrawer = (testId) => renderDrawer(testId);
-
-      window.deleteTest = (testId) => {
-        if (!confirm('Kya aap is mock test ko delete karna chahte hain?')) return;
-        saveTests(getTests().filter((t) => t.id !== testId));
-        if (activeDrawerTestId === testId) {
-          activeDrawerTestId = null;
-          document.getElementById('questionDrawer').classList.add('hidden');
-        }
-        renderAll();
-        toast('Mock test deleted');
-      };
-
-      window.openEditModal = (testId) => {
-        const test = getTests().find((t) => t.id === testId);
-        if (!test) return;
-        document.getElementById('editTestId').value = test.id;
-        document.getElementById('editExamId').value = test.examId || 'cgl';
-        document.getElementById('editTitle').value = test.title || '';
-        document.getElementById('editDuration').value = test.duration || '60 Min';
-        document.getElementById('editPosMarks').value = test.posMarks ?? 2;
-        document.getElementById('editNegMarks').value = test.negMarks ?? 0.5;
-        document.getElementById('editIsFree').value = String(test.isFree !== false);
-        document.getElementById('editQuestionsJson').value = JSON.stringify(test.questionsBank || [], null, 2);
-        document.getElementById('editModal').classList.remove('hidden');
-      };
-
-      window.updatePaymentStatus = (payId, status) => {
-        savePayments(getPayments().map((p) => (p.id === payId ? { ...p, status } : p)));
-        renderAll();
-        toast(`Payment ${status}`);
-      };
-
-      function renderAll() {
-        renderThumbnails();
-        const tests = getTests();
-        const payments = getPayments();
-        const totalMcqs = tests.reduce((sum, t) => sum + (t.questionsBank || []).length, 0);
-        const pendingCount = payments.filter((p) => p.status === 'Pending').length;
-
-        document.getElementById('statTests').textContent = tests.length;
-        document.getElementById('statMcqs').textContent = totalMcqs;
-        document.getElementById('statPending').textContent = pendingCount;
-        document.getElementById('pendingBadge').textContent = pendingCount;
-
-        const mcqSelect = document.getElementById('mcqTestSelect');
-        mcqSelect.innerHTML = tests.length
-          ? tests.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.examName || getExamName(t.examId))} — ${escapeHtml(t.title)}</option>`).join('')
-          : '<option value="">Pehle ek Mock Test banayein</option>';
-
-        const qSearch = (document.getElementById('searchTests').value || '').toLowerCase();
-        const fExam = document.getElementById('filterExam').value;
-        const filtered = tests.filter((t) => {
-          const matchExam = fExam === 'all' || t.examId === fExam;
-          const matchText = !qSearch || `${t.title} ${t.examName || ''}`.toLowerCase().includes(qSearch);
-          return matchExam && matchText;
-        });
-
-        document.getElementById('testsBody').innerHTML = filtered.length
-          ? filtered.map((t) => {
-              const bankLen = (t.questionsBank || []).length;
-              const isFree = t.isFree !== false;
-              return `
-                <tr class="hover:bg-slate-50">
-                  <td class="p-3 font-extrabold text-indigo-700 whitespace-nowrap">${escapeHtml(t.examName || getExamName(t.examId))}</td>
-                  <td class="p-3 font-bold text-slate-900">${escapeHtml(t.title)}<div class="text-[11px] text-slate-500 font-normal">${escapeHtml(t.duration || '60 Min')}</div></td>
-                  <td class="p-3 text-xs font-semibold whitespace-nowrap">+${t.posMarks ?? 2} / -${t.negMarks ?? 0.5}</td>
-                  <td class="p-3 font-black">${bankLen}</td>
-                  <td class="p-3"><span class="px-2 py-0.5 text-[10px] font-black uppercase ${isFree ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isFree ? 'FREE' : 'PAID'}</span></td>
-                  <td class="p-3 text-right whitespace-nowrap space-x-1.5">
-                    <button type="button" onclick="openQuestionDrawer('${t.id}')" class="border border-slate-300 hover:border-slate-900 px-2.5 py-1 text-xs font-bold cursor-pointer">MCQs</button>
-                    <button type="button" onclick="openEditModal('${t.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 text-xs font-bold cursor-pointer">Edit</button>
-                    <button type="button" onclick="deleteTest('${t.id}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-xs font-bold cursor-pointer">Delete</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')
-          : '<tr><td colspan="6" class="p-6 text-center text-xs text-slate-500">Koi mock test nahi mila. Bulk ya Manual tab se add karein.</td></tr>';
-
-        document.getElementById('paymentsBody').innerHTML = payments.map((p) => `
-          <tr class="hover:bg-slate-50">
-            <td class="p-3 font-bold">${escapeHtml(p.student)}</td>
-            <td class="p-3 text-xs font-semibold">${escapeHtml(p.plan)}</td>
-            <td class="p-3 font-mono text-xs">${escapeHtml(p.utr)}</td>
-            <td class="p-3"><span class="px-2 py-0.5 text-[10px] font-black uppercase ${p.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : p.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">${escapeHtml(p.status || 'Pending')}</span></td>
-            <td class="p-3 text-right whitespace-nowrap space-x-1.5">
-              <button type="button" onclick="updatePaymentStatus('${p.id}', 'Approved')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-xs font-bold cursor-pointer">Approve</button>
-              <button type="button" onclick="updatePaymentStatus('${p.id}', 'Rejected')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-xs font-bold cursor-pointer">Reject</button>
-            </td>
-          </tr>
-        `).join('');
-      }
-
-      function unlockDashboard() {
-        sessionStorage.setItem(AUTH_KEY, '1');
-        document.getElementById('lockScreen').classList.add('hidden');
-        document.getElementById('dashboard').classList.remove('hidden');
-        renderAll();
-      }
-
-      document.getElementById('pinForm').addEventListener('submit', (e) => {
+      document.getElementById('testForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const val = document.getElementById('pinInput').value.trim();
-        if (val === ADMIN_PIN) {
-          document.getElementById('pinError').classList.add('hidden');
-          unlockDashboard();
-        } else {
-          document.getElementById('pinError').classList.remove('hidden');
-        }
+        const id = 'test-' + Date.now(), d = testDuration.value.trim() || '60 Min';
+        await setDoc(doc(db, 'tests', id), { id, examId: examId.value, title: testTitle.value.trim(), duration: d, durationMinutes: parseMins(d), positiveMarks: 2, negativeMarks: 0.5, isFree: testAccess.value === 'true', questions: [], createdAt: new Date().toISOString() });
+        e.target.reset(); toast('Test created');
       });
 
-      document.getElementById('lockBtn').addEventListener('click', () => {
-        sessionStorage.removeItem(AUTH_KEY);
-        document.getElementById('pinInput').value = '';
-        document.getElementById('dashboard').classList.add('hidden');
-        document.getElementById('lockScreen').classList.remove('hidden');
-      });
-
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-      });
-      document.getElementById('quickAddBtn').addEventListener('click', () => switchTab('bulkTab'));
-      document.getElementById('searchTests').addEventListener('input', renderAll);
-      document.getElementById('filterExam').addEventListener('change', renderAll);
-      document.getElementById('closeDrawer').addEventListener('click', () => {
-        activeDrawerTestId = null;
-        document.getElementById('questionDrawer').classList.add('hidden');
-      });
-
-      document.getElementById('bulkPayload').addEventListener('input', updateBulkPreview);
-      document.getElementById('bulkFormat').addEventListener('change', updateBulkPreview);
-      document.getElementById('fillSampleBulkBtn').addEventListener('click', () => {
-        document.getElementById('bulkFormat').value = 'pipe';
-        document.getElementById('bulkPayload').value = [
-          'Capital of India? | Mumbai | New Delhi | Kolkata | Chennai | B | भारत की राजधानी क्या है? | New Delhi is the capital of India.',
-          'SI unit of Force? | Joule | Watt | Newton | Pascal | C | बल का SI मात्रक क्या है? | Force is measured in Newton.',
-          'Longest river in India? | Yamuna | Godavari | Ganga | Brahmaputra | C | भारत की सबसे लंबी नदी कौन सी है? | Ganga is the longest river in India.',
-        ].join('\n');
-        updateBulkPreview();
-      });
-
-      document.getElementById('bulkFileInput').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          document.getElementById('bulkPayload').value = String(reader.result || '');
-          updateBulkPreview();
-        };
-        reader.readAsText(file);
-      });
-
-      document.getElementById('bulkForm').addEventListener('submit', (e) => {
+      document.getElementById('mcqForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const mode = document.getElementById('bulkFormat').value;
-        let questions = [];
-        try {
-          questions = parseBulkQuestions(document.getElementById('bulkPayload').value, mode);
-        } catch {
-          return alert('JSON/Pipe format invalid hai.');
-        }
-        if (!questions.length) return alert('Kam se kam 1 valid question zaroori hai.');
-
-        const examId = document.getElementById('bulkExam').value;
-        const duration = document.getElementById('bulkDuration').value.trim() || '60 Min';
-        const test = {
-          id: 'test-' + Date.now(),
-          examId,
-          examName: getExamName(examId),
-          title: document.getElementById('bulkTitle').value.trim(),
-          duration,
-          durationMinutes: parseDurationMinutes(duration),
-          posMarks: Number(document.getElementById('bulkPosMarks').value) || 2,
-          negMarks: Number(document.getElementById('bulkNegMarks').value) || 0.5,
-          isFree: document.getElementById('bulkAccess').value === 'true',
-          questionsCount: questions.length,
-          questionsBank: questions,
-          createdAt: new Date().toISOString(),
-        };
-
-        const tests = getTests();
-        tests.unshift(test);
-        saveTests(tests);
-        document.getElementById('bulkTitle').value = '';
-        document.getElementById('bulkPayload').value = '';
-        updateBulkPreview();
-        renderAll();
-        switchTab('manageTab');
-        toast(`Uploaded ${questions.length} MCQs!`);
+        const t = testsCache.find((x) => x.id === mcqTestSelect.value); if (!t) return alert('Select test');
+        const questions = [...(t.questions || []), { question: mcqText.value.trim(), questionHi: mcqTextHi.value.trim(), options: [optA.value.trim(), optB.value.trim(), optC.value.trim(), optD.value.trim()], correctIndex: Number(mcqCorrect.value || 0), solution: mcqSolution.value.trim() }];
+        await setDoc(doc(db, 'tests', t.id), { questions }, { merge: true });
+        e.target.reset(); toast('MCQ saved');
       });
 
-      document.getElementById('testForm').addEventListener('submit', (e) => {
+      document.getElementById('editTestForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const examId = document.getElementById('examId').value;
-        const duration = document.getElementById('testDuration').value.trim() || '60 Min';
-        const newTest = {
-          id: 'test-' + Date.now(),
-          examId,
-          examName: getExamName(examId),
-          title: document.getElementById('testTitle').value.trim(),
-          duration,
-          durationMinutes: parseDurationMinutes(duration),
-          posMarks: 2,
-          negMarks: 0.5,
-          isFree: document.getElementById('testAccess').value === 'true',
-          targetQuestions: Number(document.getElementById('testTargetQ').value) || 100,
-          questionsCount: 0,
-          questionsBank: [],
-          createdAt: new Date().toISOString(),
-        };
-        const tests = getTests();
-        tests.unshift(newTest);
-        saveTests(tests);
-        e.target.reset();
-        document.getElementById('testDuration').value = '60 Min';
-        document.getElementById('testTargetQ').value = '100';
-        renderAll();
-        toast('Empty mock test created');
+        const questions = JSON.parse(editQuestionsJson.value || '[]'), d = editDuration.value.trim() || '60 Min';
+        await setDoc(doc(db, 'tests', editTestId.value), { examId: editExamId.value, title: editTitle.value.trim(), duration: d, durationMinutes: parseMins(d), positiveMarks: Number(editPosMarks.value || 2), negativeMarks: Number(editNegMarks.value || 0.5), isFree: editIsFree.value === 'true', questions }, { merge: true });
+        editModal.classList.add('hidden'); toast('Updated');
       });
 
-      document.getElementById('mcqForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const testId = document.getElementById('mcqTestSelect').value;
-        if (!testId) return alert('Pehle ek mock test banayein.');
+      document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+      document.getElementById('searchTests').addEventListener('input', renderTests);
+      document.getElementById('filterExam').addEventListener('change', renderTests);
+      document.getElementById('quickAddBtn').addEventListener('click', () => switchTab('manualTab'));
+      document.getElementById('closeEditModal').addEventListener('click', () => editModal.classList.add('hidden'));
+      document.getElementById('cancelEditModal').addEventListener('click', () => editModal.classList.add('hidden'));
+      document.getElementById('lockBtn').addEventListener('click', () => { sessionStorage.removeItem(AUTH_KEY); location.reload(); });
 
-        const qObj = {
-          question: document.getElementById('mcqText').value.trim(),
-          questionHi: document.getElementById('mcqTextHi').value.trim(),
-          options: [
-            document.getElementById('optA').value.trim(),
-            document.getElementById('optB').value.trim(),
-            document.getElementById('optC').value.trim(),
-            document.getElementById('optD').value.trim(),
-          ],
-          correctIndex: Number(document.getElementById('mcqCorrect').value) || 0,
-          solution: document.getElementById('mcqSolution').value.trim(),
-        };
-
-        const tests = getTests().map((t) => {
-          if (t.id !== testId) return t;
-          const bank = [...(t.questionsBank || []), qObj];
-          return { ...t, questionsBank: bank, questionsCount: bank.length };
-        });
-        saveTests(tests);
-        e.target.reset();
-        renderAll();
-        if (activeDrawerTestId === testId) renderDrawer(testId);
-        toast('MCQ saved to test');
-      });
-
-      const closeEditModal = () => document.getElementById('editModal').classList.add('hidden');
-      document.getElementById('closeEditModal').addEventListener('click', closeEditModal);
-      document.getElementById('cancelEditModal').addEventListener('click', closeEditModal);
-
-      document.getElementById('editTestForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const testId = document.getElementById('editTestId').value;
-        let bank = [];
-        try {
-          const parsed = JSON.parse(document.getElementById('editQuestionsJson').value || '[]');
-          if (!Array.isArray(parsed)) return alert('Questions JSON must be an array.');
-          bank = parsed;
-        } catch {
-          return alert('Invalid Questions JSON.');
-        }
-
-        const examId = document.getElementById('editExamId').value;
-        const duration = document.getElementById('editDuration').value.trim() || '60 Min';
-        const tests = getTests().map((t) =>
-          t.id === testId
-            ? {
-                ...t,
-                examId,
-                examName: getExamName(examId),
-                title: document.getElementById('editTitle').value.trim(),
-                duration,
-                durationMinutes: parseDurationMinutes(duration),
-                posMarks: Number(document.getElementById('editPosMarks').value) || 2,
-                negMarks: Number(document.getElementById('editNegMarks').value) || 0.5,
-                isFree: document.getElementById('editIsFree').value === 'true',
-                questionsBank: bank,
-                questionsCount: bank.length,
-              }
-            : t
-        );
-        saveTests(tests);
-        closeEditModal();
-        renderAll();
-        if (activeDrawerTestId === testId) renderDrawer(testId);
-        toast('Mock test updated');
-      });
-
-      document.getElementById('exportBtn').addEventListener('click', () => {
-        const payload = {
-          exportedAt: new Date().toISOString(),
-          tests: getTests(),
-          thumbnails: getThumbs(),
-          payments: getPayments(),
-        };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `pariksha-path-backup-${Date.now()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast('Backup exported');
-      });
-
-      document.getElementById('importInput').addEventListener('change', (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const data = JSON.parse(String(reader.result || '{}'));
-            if (Array.isArray(data.tests)) saveTests(data.tests);
-            if (data.thumbnails && typeof data.thumbnails === 'object') safeSaveThumbs(data.thumbnails);
-            if (Array.isArray(data.payments)) savePayments(data.payments);
-            renderAll();
-            toast('Backup imported');
-          } catch {
-            alert('Invalid backup JSON file.');
-          }
-        };
-        reader.readAsText(file);
-      });
-
-      populateExamSelects();
-      if (sessionStorage.getItem(AUTH_KEY) === '1') {
-        unlockDashboard();
-      }
+      function unlock() { lockScreen.classList.add('hidden'); dashboard.classList.remove('hidden'); populateExamSelects(); startListeners(); }
+      document.getElementById('pinForm').addEventListener('submit', (e) => { e.preventDefault(); if (pinInput.value.trim() === ADMIN_PIN) { sessionStorage.setItem(AUTH_KEY, '1'); unlock(); } else pinError.classList.remove('hidden'); });
+      if (sessionStorage.getItem(AUTH_KEY) === '1') unlock();
     </script>
   </body>
 </html>
