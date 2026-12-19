@@ -1,430 +1,1032 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Panel | Pariksha Path</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Panel | Pariksha Path</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        max-width: 100%;
+        min-height: 100vh;
+        overflow-x: hidden;
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 16px;
+        -webkit-font-smoothing: antialiased;
+      }
 
-  <!-- PIN LOGIN SCREEN -->
-  <div id="authOverlay" class="fixed inset-0 z-50 bg-slate-900/90 flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-sm p-6 border-2 border-slate-900 shadow-xl space-y-4">
-      <div class="space-y-1">
-        <p class="text-[11px] font-black uppercase tracking-widest text-indigo-600">Pariksha Path</p>
-        <h1 class="text-xl font-black uppercase">Admin Login</h1>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        border-radius: 0px;
+      }
+
+      .admin-fit-wrap {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+      }
+
+      @media (min-width: 1024px) {
+        html {
+          font-size: 20px;
+        }
+
+        main,
+        section,
+        table,
+        form,
+        #editModal > div {
+          font-size: 1rem;
+        }
+
+        main .text-\[10px\] {
+          font-size: 0.76rem !important;
+          line-height: 1.3 !important;
+        }
+        main .text-\[11px\] {
+          font-size: 0.84rem !important;
+          line-height: 1.35 !important;
+        }
+        main .text-xs {
+          font-size: 0.95rem !important;
+          line-height: 1.42 !important;
+        }
+        main .text-sm {
+          font-size: 1.08rem !important;
+          line-height: 1.5 !important;
+        }
+        main .text-lg {
+          font-size: 1.35rem !important;
+          line-height: 1.32 !important;
+        }
+        main .text-xl {
+          font-size: 1.55rem !important;
+          line-height: 1.25 !important;
+        }
+        main .text-2xl {
+          font-size: 1.85rem !important;
+          line-height: 1.18 !important;
+        }
+
+        header {
+          overflow: visible !important;
+          min-height: 72px;
+        }
+        header img {
+          max-height: 44px;
+          width: auto;
+          flex-shrink: 0;
+        }
+        header a,
+        header button,
+        header label {
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+      }
+
+      @media (min-width: 1440px) {
+        html {
+          font-size: 21px;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900 min-h-screen">
+    <!-- TOAST -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-950 text-white border-2 border-emerald-400 px-4 py-3 text-xs font-extrabold uppercase tracking-wider shadow-xl max-w-md"></div>
+
+    <!-- LOCK SCREEN (PIN: 5580) -->
+    <div id="lockScreen" class="admin-fit-wrap px-4 sm:px-6 py-20">
+      <div class="admin-fit-wrap bg-white border-2 border-slate-900 p-8">
+        <img
+          src="https://res.cloudinary.com/mqre1o3i/image/upload/v1797616012/Pariksha_Path_Academic_Emblem.png"
+          alt="Pariksha Path"
+          class="h-12 w-auto object-contain mb-3"
+        />
+        <p class="text-[11px] font-black uppercase tracking-widest text-indigo-600">
+          Pariksha Path Admin
+        </p>
+        <h1 class="text-2xl font-black text-slate-900 mt-1">Enter Secret Code</h1>
+        <p class="text-xs text-slate-600 mt-1">
+          Exam thumbnails, bulk mock tests aur UPI payments manage karne ke liye PIN daalein.
+        </p>
+
+        <form id="pinForm" class="mt-6 space-y-4">
+          <input
+            id="pinInput"
+            type="password"
+            placeholder="Enter 4-digit PIN"
+            autofocus
+            class="w-full border-2 border-slate-300 px-4 py-3 text-center text-lg font-black tracking-widest focus:outline-none focus:border-indigo-600"
+          />
+          <p id="pinError" class="hidden text-xs font-bold text-rose-600">
+            Wrong Secret Code! Dobara try karein.
+          </p>
+          <button
+            type="submit"
+            class="w-full bg-slate-900 hover:bg-indigo-600 text-white font-extrabold text-sm uppercase tracking-wider py-3 cursor-pointer"
+          >
+            Unlock Admin Dashboard
+          </button>
+        </form>
       </div>
-      <form id="loginForm" class="space-y-3">
-        <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter Admin PIN"
-          class="w-full border-2 border-slate-300 px-3 py-2.5 text-sm font-bold focus:outline-none focus:border-indigo-600" required />
-        <p id="pinError" class="hidden text-xs font-bold text-red-600">Galat PIN hai!</p>
-        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 text-xs font-black uppercase tracking-wider cursor-pointer">
-          Unlock Dashboard
-        </button>
-      </form>
     </div>
-  </div>
 
-  <!-- MAIN ADMIN DASHBOARD -->
-  <div id="dashboard" class="hidden max-w-6xl mx-auto p-4 md:p-6 space-y-6">
-    <!-- HEADER -->
-    <header class="bg-white border-2 border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-lg md:text-xl font-black uppercase tracking-tight">Pariksha Path — Admin Panel</h1>
-        <div class="flex items-center gap-2 mt-1">
-          <span id="connBadge" class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-          <span id="connText" class="text-xs font-bold text-slate-600">Connecting to Firestore...</span>
-        </div>
-      </div>
-      <div class="flex items-center gap-2">
-        <button id="testDbBtn" type="button" class="border-2 border-indigo-600 text-indigo-700 hover:bg-indigo-50 px-3 py-2 text-xs font-black uppercase cursor-pointer">
-          Test DB Write
-        </button>
-        <button id="logoutBtn" type="button" class="border-2 border-slate-300 hover:bg-slate-100 px-3 py-2 text-xs font-black uppercase cursor-pointer">
-          Logout
-        </button>
-      </div>
-    </header>
-
-    <!-- STATUS / ERROR BAR -->
-    <div id="statusBar" class="hidden p-3 border-2 text-xs font-bold"></div>
-
-    <!-- SECTION 1: EXAM THUMBNAILS (9 EXAMS) -->
-    <section class="bg-white border-2 border-slate-200 p-4 md:p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 border-b pb-3">
-        <div>
-          <h2 class="text-sm font-black uppercase">Exam Thumbnails</h2>
-          <p class="text-xs text-slate-500">Cloudinary / Image URL paste karke Save dabao.</p>
-        </div>
-        <span id="thumbCount" class="bg-slate-900 text-white px-2.5 py-1 text-xs font-black">0/9</span>
-      </div>
-      <div id="thumbnailsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- SECTION 2: ADD NEW MOCK TEST -->
-    <section class="bg-white border-2 border-slate-200 p-4 md:p-5 space-y-4">
-      <div class="border-b pb-3">
-        <h2 class="text-sm font-black uppercase">Add New Mock Test</h2>
-        <p class="text-xs text-slate-500">Seedha Firestore <code>mockTests</code> collection mein save hoga.</p>
-      </div>
-      <form id="testForm" class="space-y-3">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input id="testTitle" type="text" placeholder="Test Title (e.g. SSC CGL Full Mock 1)" required
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-600" />
-          <select id="testCategory" required
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold bg-white focus:outline-none focus:border-indigo-600">
-            <option value="ssc">SSC</option>
-            <option value="banking">Banking</option>
-            <option value="railway">Railway</option>
-            <option value="upsc">UPSC</option>
-            <option value="jee">IIT-JEE</option>
-            <option value="neet">NEET / Medical</option>
-            <option value="defence">Defence</option>
-            <option value="teaching">Teaching</option>
-            <option value="state">State Exams</option>
-          </select>
-          <select id="testIsFree"
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold bg-white focus:outline-none focus:border-indigo-600">
-            <option value="true">FREE</option>
-            <option value="false">PAID</option>
-          </select>
-        </div>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <input id="testDuration" type="number" value="60" min="1" placeholder="Minutes" required
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-600" />
-          <input id="testMarks" type="number" value="100" min="1" placeholder="Total Marks" required
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-600" />
-          <input id="testNegMarks" type="number" step="0.25" value="0.25" min="0" placeholder="Negative Marks"
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-600" />
-          <input id="testThumbUrl" type="url" placeholder="Thumbnail URL (optional)"
-            class="border-2 border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:border-indigo-600" />
-        </div>
-
-        <div>
-          <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Questions Bank (JSON Array)</label>
-          <textarea id="testQuestionsJson" rows="6" placeholder='[{"question":"2+2=?","options":["2","3","4","5"],"answer":2}]'
-            class="w-full border-2 border-slate-300 p-3 font-mono text-xs focus:outline-none focus:border-indigo-600"></textarea>
-        </div>
-
-        <button type="submit" id="saveTestBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 text-xs font-black uppercase cursor-pointer">
-          Save Mock Test to Firestore
-        </button>
-      </form>
-    </section>
-
-    <!-- SECTION 3: SAVED MOCK TESTS LIST -->
-    <section class="bg-white border-2 border-slate-200 p-4 md:p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2 border-b pb-3">
-        <h2 class="text-sm font-black uppercase">Live Mock Tests</h2>
-        <span id="testCount" class="bg-slate-200 text-slate-900 px-2.5 py-1 text-xs font-black">0</span>
-      </div>
-      <div id="testsList" class="space-y-2 text-sm text-slate-500">Loading tests...</div>
-    </section>
-  </div>
-
-  <!-- FIREBASE + APP SCRIPT -->
-  <script type="module">
-    import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import {
-      collection,
-      deleteDoc,
-      doc,
-      initializeFirestore,
-      onSnapshot,
-      setDoc,
-      serverTimestamp
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
-
-    const firebaseConfig = {
-      apiKey: 'AIzaSyDAO337sBef8qlxN7h8pJ7Sa8AEn_W_u0',
-      authDomain: 'pariksha-path-mocktest-app.firebaseapp.com',
-      projectId: 'pariksha-path-mocktest-app',
-      storageBucket: 'pariksha-path-mocktest-app.firebasestorage.app',
-      messagingSenderId: '475131650536',
-      appId: '1:475131650536:web:d7136dcf2a8550af11c45d',
-    };
-
-    const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-    const db = initializeFirestore(app, {
-      experimentalForceLongPolling: true,
-      useFetchStreams: false,
-    });
-
-    const ADMIN_PIN = '5580';
-    const AUTH_KEY = 'pariksha_path_admin_unlocked';
-
-    const EXAM_CATEGORIES = [
-      { id: 'ssc', label: 'SSC Exams' },
-      { id: 'banking', label: 'Banking' },
-      { id: 'railway', label: 'Railway' },
-      { id: 'upsc', label: 'UPSC' },
-      { id: 'jee', label: 'IIT-JEE' },
-      { id: 'neet', label: 'NEET / Medical' },
-      { id: 'defence', label: 'Defence' },
-      { id: 'teaching', label: 'Teaching' },
-      { id: 'state', label: 'State Exams' },
-    ];
-
-    // DOM Elements
-    const authOverlay = document.getElementById('authOverlay');
-    const dashboard = document.getElementById('dashboard');
-    const loginForm = document.getElementById('loginForm');
-    const pinInput = document.getElementById('pinInput');
-    const pinError = document.getElementById('pinError');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const testDbBtn = document.getElementById('testDbBtn');
-    const statusBar = document.getElementById('statusBar');
-    const connBadge = document.getElementById('connBadge');
-    const connText = document.getElementById('connText');
-    const thumbnailsGrid = document.getElementById('thumbnailsGrid');
-    const thumbCount = document.getElementById('thumbCount');
-    const testForm = document.getElementById('testForm');
-    const testsList = document.getElementById('testsList');
-    const testCount = document.getElementById('testCount');
-
-    function showStatus(msg, isError = false) {
-      statusBar.textContent = msg;
-      statusBar.className = isError
-        ? 'p-3 border-2 border-red-400 bg-red-50 text-red-700 text-xs font-bold'
-        : 'p-3 border-2 border-emerald-400 bg-emerald-50 text-emerald-700 text-xs font-bold';
-      statusBar.classList.remove('hidden');
-      if (!isError) {
-        setTimeout(() => statusBar.classList.add('hidden'), 4000);
-      }
-    }
-
-    function setConnection(ok, text) {
-      connBadge.className = `inline-block w-2.5 h-2.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-red-500'}`;
-      connText.textContent = text;
-    }
-
-    // AUTH LOGIC
-    function unlock() {
-      sessionStorage.setItem(AUTH_KEY, '1');
-      authOverlay.classList.add('hidden');
-      dashboard.classList.remove('hidden');
-      startListeners();
-    }
-
-    if (sessionStorage.getItem(AUTH_KEY) === '1') {
-      unlock();
-    }
-
-    loginForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (pinInput.value.trim() === ADMIN_PIN) {
-        pinError.classList.add('hidden');
-        unlock();
-      } else {
-        pinError.classList.remove('hidden');
-      }
-    });
-
-    logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem(AUTH_KEY);
-      location.reload();
-    });
-
-    // TEST DB WRITE BUTTON
-    testDbBtn.addEventListener('click', async () => {
-      testDbBtn.disabled = true;
-      testDbBtn.textContent = 'Testing...';
-      try {
-        await setDoc(doc(db, 'systemCheck', 'ping'), {
-          ok: true,
-          updatedAt: new Date().toISOString(),
-        });
-        setConnection(true, 'Firestore Connected (Write OK)');
-        showStatus('SUCCESS: Firestore write kaam kar raha hai! Firebase Data tab refresh karke systemCheck dekho.');
-      } catch (err) {
-        console.error('Firestore Write Error:', err);
-        setConnection(false, 'Firestore Write Failed');
-        showStatus(`ERROR: ${err.code || err.name} — ${err.message}`, true);
-      } finally {
-        testDbBtn.disabled = false;
-        testDbBtn.textContent = 'Test DB Write';
-      }
-    });
-
-    // RENDER THUMBNAILS
-    let savedThumbnails = {};
-
-    function renderThumbnails() {
-      let filled = 0;
-      thumbnailsGrid.innerHTML = '';
-
-      EXAM_CATEGORIES.forEach((cat) => {
-        const currentUrl = savedThumbnails[cat.id]?.url || '';
-        if (currentUrl) filled++;
-
-        const card = document.createElement('div');
-        card.className = 'border-2 border-slate-200 p-3 space-y-2';
-        card.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-black uppercase">${cat.label}</span>
-            <span class="text-[10px] font-bold ${currentUrl ? 'text-emerald-600' : 'text-slate-400'}">
-              ${currentUrl ? 'SAVED' : 'EMPTY'}
-            </span>
+    <!-- ADMIN DASHBOARD -->
+    <div id="dashboard" class="hidden admin-fit-wrap">
+      <header class="bg-slate-950 text-white border-b-4 border-indigo-600">
+        <div class="admin-fit-wrap px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <img
+              src="https://res.cloudinary.com/mqre1o3i/image/upload/v1797616012/Pariksha_Path_Academic_Emblem.png"
+              alt="Pariksha Path"
+              class="h-10 w-auto object-contain shrink-0"
+            />
+            <div>
+              <p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                Admin Mode Active • Bilingual CBT Studio
+              </p>
+              <h1 class="text-2xl font-black">Pariksha Path Dashboard</h1>
+            </div>
           </div>
-          <div class="aspect-video bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center">
-            ${currentUrl
-              ? `<img src="${currentUrl}" alt="${cat.label}" class="w-full h-full object-cover" />`
-              : `<span class="text-[11px] font-bold text-slate-400">No Preview</span>`
-            }
-          </div>
-          <div class="flex gap-2">
-            <input type="url" value="${currentUrl}" placeholder="Paste Image URL"
-              class="flex-1 min-w-0 border border-slate-300 px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-600" />
-            <button type="button" class="bg-slate-900 hover:bg-indigo-600 text-white px-3 py-1.5 text-[11px] font-black uppercase cursor-pointer">
-              Save
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="exportBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Export Backup
+            </button>
+            <label class="border border-slate-600 hover:border-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Import Backup
+              <input id="importInput" type="file" accept=".json" class="hidden" />
+            </label>
+            <a href="/" class="border border-slate-700 hover:border-white text-xs font-bold px-3.5 py-2.5">
+              Live Site
+            </a>
+            <button id="lockBtn" type="button" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2.5 cursor-pointer">
+              Lock
             </button>
           </div>
-        `;
+        </div>
+      </header>
 
-        const input = card.querySelector('input');
-        const btn = card.querySelector('button');
-        btn.addEventListener('click', async () => {
-          const url = input.value.trim();
-          btn.disabled = true;
-          btn.textContent = '...';
-          try {
-            await setDoc(doc(db, 'examThumbnails', cat.id), {
-              id: cat.id,
-              label: cat.label,
-              url,
-              updatedAt: serverTimestamp(),
-            });
-            showStatus(`${cat.label} thumbnail Firestore mein save ho gaya!`);
-          } catch (err) {
-            console.error('Thumbnail Save Error:', err);
-            showStatus(`Thumbnail save FAILED (${cat.label}): ${err.code || err.message}`, true);
-          } finally {
-            btn.disabled = false;
-            btn.textContent = 'Save';
-          }
-        });
+      <main class="admin-fit-wrap px-4 sm:px-6 py-7 space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Total Mock Tests</p>
+            <p id="statTests" class="text-2xl font-black text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Total MCQs Bank</p>
+            <p id="statMcqs" class="text-2xl font-black text-indigo-600 mt-1">0</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Thumbnails Set</p>
+            <p id="statThumbs" class="text-2xl font-black text-emerald-600 mt-1">0 / 9</p>
+          </div>
+          <div class="bg-white border-2 border-slate-200 p-4">
+            <p class="text-[10px] font-black uppercase text-slate-500">Pending UPI</p>
+            <p id="statPending" class="text-2xl font-black text-amber-600 mt-1">0</p>
+          </div>
+        </div>
 
-        thumbnailsGrid.appendChild(card);
-      });
+        <div class="flex flex-wrap gap-2 border-b-2 border-slate-200 pb-4">
+          <button type="button" data-tab="manageTab" class="tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Manage Tests & Bank
+          </button>
+          <button type="button" data-tab="bulkTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            1-Click Bulk Upload
+          </button>
+          <button type="button" data-tab="manualTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Manual Test & MCQ
+          </button>
+          <button type="button" data-tab="thumbnailsTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            Exam Thumbnails
+          </button>
+          <button type="button" data-tab="paymentsTab" class="tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer">
+            UPI Payments (<span id="pendingBadge">0</span>)
+          </button>
+        </div>
 
-      thumbCount.textContent = `${filled}/${EXAM_CATEGORIES.length}`;
-    }
+        <!-- MANAGE TAB -->
+        <section id="manageTab" class="space-y-4">
+          <div class="bg-white border-2 border-slate-200 p-4 flex flex-wrap items-center gap-3">
+            <input id="searchTests" type="text" placeholder="Search test title or exam..." class="border border-slate-300 px-3.5 py-2 text-sm flex-1 min-w-[200px]" />
+            <select id="filterExam" class="exam-select border border-slate-300 px-3 py-2 text-sm font-semibold bg-white" data-include-all="true"></select>
+            <button id="quickAddBtn" type="button" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase px-4 py-2.5 cursor-pointer">
+              + Add Mock Test
+            </button>
+          </div>
 
-    // ADD NEW MOCK TEST
-    testForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('saveTestBtn');
-      let questions = [];
-      const rawJson = document.getElementById('testQuestionsJson').value.trim();
-      if (rawJson) {
-        try {
-          questions = JSON.parse(rawJson);
-          if (!Array.isArray(questions)) throw new Error('JSON must be an array []');
-        } catch (err) {
-          showStatus(`Invalid JSON: ${err.message}`, true);
-          return;
-        }
-      }
+          <div class="bg-white border-2 border-slate-200 overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-900 text-white text-xs uppercase">
+                <tr>
+                  <th class="p-3">Exam</th>
+                  <th class="p-3">Title</th>
+                  <th class="p-3">Marking</th>
+                  <th class="p-3">MCQs</th>
+                  <th class="p-3">Access</th>
+                  <th class="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="testsBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
 
-      const id = `test_${Date.now()}`;
-      const payload = {
-        id,
-        title: document.getElementById('testTitle').value.trim(),
-        category: document.getElementById('testCategory').value,
-        isFree: document.getElementById('testIsFree').value === 'true',
-        duration: Number(document.getElementById('testDuration').value) || 60,
-        totalMarks: Number(document.getElementById('testMarks').value) || 100,
-        negativeMarks: Number(document.getElementById('testNegMarks').value) || 0,
-        thumbnailUrl: document.getElementById('testThumbUrl').value.trim(),
-        questions,
-        questionCount: questions.length,
-        createdAt: serverTimestamp(),
+          <div id="questionDrawer" class="hidden bg-white border-2 border-slate-900 p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 id="drawerTitle" class="text-lg font-black text-slate-900">Questions</h3>
+              <button id="closeDrawer" type="button" class="text-xs font-extrabold uppercase text-rose-600 cursor-pointer">Close</button>
+            </div>
+            <div id="drawerList" class="space-y-3 max-h-[460px] overflow-y-auto"></div>
+          </div>
+        </section>
+
+        <!-- BULK UPLOAD TAB -->
+        <section id="bulkTab" class="hidden bg-white border-2 border-slate-900 p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-black text-slate-900">Bulk Mock Test Uploader</h2>
+              <p class="text-xs text-slate-600 mt-0.5">
+                JSON paste/upload karein ya Pipe format (<code class="bg-slate-100 px-1">Question | A | B | C | D | A/B/C/D | Hindi Q | Solution</code>) se saare questions ek saath add karein.
+              </p>
+            </div>
+            <button id="fillSampleBulkBtn" type="button" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold px-3.5 py-2 cursor-pointer">
+              Load 3 Sample Qs
+            </button>
+          </div>
+
+          <form id="bulkForm" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <select id="bulkExam" class="exam-select border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+              <input id="bulkTitle" type="text" required placeholder="Mock Test Title (e.g. CGL Tier-I Full #1)" class="lg:col-span-2 border border-slate-300 px-3.5 py-2.5 text-sm font-medium" />
+              <select id="bulkAccess" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                <option value="true">FREE TEST</option>
+                <option value="false">PAID TEST</option>
+              </select>
+              <select id="bulkFormat" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                <option value="auto">Auto Detect</option>
+                <option value="json">JSON</option>
+                <option value="pipe">Pipe Format</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <input id="bulkDuration" type="text" value="60 Min" placeholder="Duration" class="border border-slate-300 px-3 py-2 text-sm" />
+              <input id="bulkPosMarks" type="number" step="0.5" value="2" placeholder="+ Marks" class="border border-slate-300 px-3 py-2 text-sm" />
+              <input id="bulkNegMarks" type="number" step="0.25" value="0.5" placeholder="- Negative" class="border border-slate-300 px-3 py-2 text-sm" />
+              <label class="border border-dashed border-indigo-400 bg-indigo-50 text-indigo-800 text-xs font-extrabold flex items-center justify-center cursor-pointer px-3 py-2">
+                Upload .JSON / .TXT
+                <input id="bulkFileInput" type="file" accept=".json,.txt,.csv" class="hidden" />
+              </label>
+            </div>
+
+            <textarea
+              id="bulkPayload"
+              rows="9"
+              required
+              placeholder="Paste JSON array [...] OR one question per line:&#10;Capital of India? | Mumbai | New Delhi | Kolkata | Chennai | B | भारत की राजधानी क्या है? | New Delhi is the capital."
+              class="w-full border-2 border-slate-300 p-3.5 font-mono text-xs focus:outline-none focus:border-indigo-600"
+            ></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span id="bulkPreviewInfo" class="text-xs font-bold text-slate-600">0 questions detected</span>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm uppercase tracking-wider px-6 py-3 cursor-pointer">
+                Upload Entire Mock Test
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- MANUAL TAB -->
+        <section id="manualTab" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white border-2 border-slate-900 p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">1. Create Empty Mock Test</h2>
+            <form id="testForm" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <select id="examId" class="exam-select border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+                <select id="testAccess" class="border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white">
+                  <option value="true">FREE TEST</option>
+                  <option value="false">PAID TEST</option>
+                </select>
+              </div>
+              <input id="testTitle" type="text" required placeholder="Mock Test Title" class="w-full border border-slate-300 px-3.5 py-2.5 text-sm" />
+              <div class="grid grid-cols-2 gap-3">
+                <input id="testDuration" type="text" value="60 Min" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="testTargetQ" type="number" value="100" class="border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <button type="submit" class="w-full bg-slate-900 hover:bg-indigo-600 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Create Mock Test
+              </button>
+            </form>
+          </div>
+
+          <div class="bg-white border-2 border-slate-200 p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">2. Add Single Bilingual MCQ</h2>
+            <form id="mcqForm" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <select id="mcqTestSelect" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white"></select>
+                <select id="mcqCorrect" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white">
+                  <option value="0">Correct: Option A</option>
+                  <option value="1">Correct: Option B</option>
+                  <option value="2">Correct: Option C</option>
+                  <option value="3">Correct: Option D</option>
+                </select>
+              </div>
+              <input id="mcqText" type="text" required placeholder="Question (English)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <input id="mcqTextHi" type="text" placeholder="Question (Hindi - Optional)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <input id="optA" type="text" required placeholder="Option A" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optB" type="text" required placeholder="Option B" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optC" type="text" required placeholder="Option C" class="border border-slate-300 px-3 py-2 text-sm" />
+                <input id="optD" type="text" required placeholder="Option D" class="border border-slate-300 px-3 py-2 text-sm" />
+              </div>
+              <input id="mcqSolution" type="text" placeholder="Solution / Explanation (Optional)" class="w-full border border-slate-300 px-3 py-2 text-sm" />
+              <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Save MCQ to Test
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- THUMBNAILS TAB -->
+        <section id="thumbnailsTab" class="hidden space-y-5">
+          <div class="bg-white border-2 border-slate-900 p-6 space-y-4">
+            <div>
+              <h2 class="text-xl font-black text-slate-900">Exam Category Thumbnails (16:9)</h2>
+              <p class="text-xs text-slate-600 mt-0.5">
+                Sabhi 9 SSC exam categories ke liye image file upload karein (auto-compressed) ya Cloudinary URL paste karein.
+              </p>
+            </div>
+
+            <form id="thumbForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Exam Category</label>
+                <select id="thumbExam" class="exam-select w-full border border-slate-300 px-3 py-2.5 text-sm font-semibold bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Upload Image (JPG/PNG/WEBP)</label>
+                <input id="thumbFile" type="file" accept="image/*" class="w-full border border-slate-300 px-2.5 py-2 text-xs bg-slate-50" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Ya Image URL Paste Karein</label>
+                <input id="thumbUrl" type="url" placeholder="https://res.cloudinary.com/.../cgl.jpg" class="w-full border border-slate-300 px-3 py-2.5 text-sm" />
+              </div>
+              <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs uppercase tracking-wider py-3 cursor-pointer">
+                Save Thumbnail
+              </button>
+            </form>
+          </div>
+
+          <div id="thumbGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- PAYMENTS TAB -->
+        <section id="paymentsTab" class="hidden bg-white border-2 border-slate-200 overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-900 text-white text-xs uppercase">
+              <tr>
+                <th class="p-3">Student</th>
+                <th class="p-3">Plan</th>
+                <th class="p-3">UTR</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="paymentsBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+
+    <!-- EDIT MOCK TEST MODAL -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+      <div class="bg-white border-2 border-slate-900 w-full max-w-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h3 class="text-lg font-black text-slate-900">Edit Mock Test</h3>
+          <button id="closeEditModal" type="button" class="text-xs font-extrabold uppercase text-rose-600 cursor-pointer">Close</button>
+        </div>
+        <form id="editTestForm" class="space-y-3">
+          <input id="editTestId" type="hidden" />
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select id="editExamId" class="exam-select border border-slate-300 px-3 py-2 text-sm font-semibold bg-white"></select>
+            <input id="editTitle" type="text" required class="sm:col-span-2 border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <input id="editDuration" type="text" class="border border-slate-300 px-3 py-2 text-sm" placeholder="60 Min" />
+            <input id="editPosMarks" type="number" step="0.5" class="border border-slate-300 px-3 py-2 text-sm" placeholder="+ Marks" />
+            <input id="editNegMarks" type="number" step="0.25" class="border border-slate-300 px-3 py-2 text-sm" placeholder="- Marks" />
+            <select id="editIsFree" class="border border-slate-300 px-3 py-2 text-sm font-semibold bg-white">
+              <option value="true">FREE</option>
+              <option value="false">PAID</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-black uppercase text-slate-700 mb-1">Questions Bank (JSON Array)</label>
+            <textarea id="editQuestionsJson" rows="8" class="w-full border-2 border-slate-300 p-3 font-mono text-xs focus:outline-none focus:border-indigo-600"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button id="cancelEditModal" type="button" class="border border-slate-300 px-4 py-2 text-xs font-bold cursor-pointer">Cancel</button>
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 text-xs font-extrabold uppercase cursor-pointer">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module">
+      import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+      import {
+        collection,
+        deleteDoc,
+        doc,
+        initializeFirestore,
+        onSnapshot,
+        setDoc,
+        updateDoc,
+      } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+      const firebaseConfig = {
+        apiKey: 'AIzaSyDAO337sBef8qlxN7h8pJ7Sa8AEn_W_u0',
+        authDomain: 'pariksha-path-mocktest-app.firebaseapp.com',
+        projectId: 'pariksha-path-mocktest-app',
+        storageBucket: 'pariksha-path-mocktest-app.firebasestorage.app',
+        messagingSenderId: '475131650536',
+        appId: '1:475131650536:web:d7136dcf2a8550af11c45d',
       };
 
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-      try {
-        await setDoc(doc(db, 'mockTests', id), payload);
-        testForm.reset();
-        showStatus(`Mock test "${payload.title}" save ho gaya!`);
-      } catch (err) {
-        console.error('Mock Test Save Error:', err);
-        showStatus(`Mock test save FAILED: ${err.code || err.message}`, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Save Mock Test to Firestore';
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+      const db = initializeFirestore(app, {
+        experimentalForceLongPolling: true,
+        useFetchStreams: false,
+      });
+
+      const ADMIN_PIN = '5580';
+      const AUTH_KEY = 'pariksha_path_admin_unlocked';
+      const EXAM_CATEGORIES = [
+        { id: 'cgl', name: 'SSC CGL' },
+        { id: 'chsl', name: 'SSC CHSL' },
+        { id: 'mts', name: 'SSC MTS' },
+        { id: 'gd', name: 'SSC GD Constable' },
+        { id: 'cpo', name: 'SSC CPO' },
+        { id: 'je', name: 'SSC JE' },
+        { id: 'steno', name: 'SSC Stenographer' },
+        { id: 'selection-post', name: 'Selection Post' },
+        { id: 'jht', name: 'SSC JHT' },
+      ];
+
+      let testsCache = [];
+      let thumbsCache = {};
+      let paymentsCache = [];
+      let listenersStarted = false;
+
+      const esc = (v) =>
+        String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+
+      const examName = (id) =>
+        EXAM_CATEGORIES.find((c) => c.id === id)?.name || String(id || 'SSC').toUpperCase();
+
+      const parseMins = (d) => {
+        const n = Number(String(d || '').match(/\d+/)?.[0] || 60);
+        return n > 0 ? n : 60;
+      };
+
+      const toast = (m, isError = false) => {
+        const el = document.getElementById('toast');
+        el.textContent = m;
+        el.className = isError
+          ? 'fixed bottom-5 right-5 z-50 bg-rose-950 text-white border-2 border-rose-400 px-4 py-3 text-xs font-extrabold uppercase tracking-wider shadow-xl max-w-md'
+          : 'fixed bottom-5 right-5 z-50 bg-slate-950 text-white border-2 border-emerald-400 px-4 py-3 text-xs font-extrabold uppercase tracking-wider shadow-xl max-w-md';
+        el.classList.remove('hidden');
+        clearTimeout(window.__t);
+        window.__t = setTimeout(() => el.classList.add('hidden'), isError ? 5000 : 2600);
+      };
+
+      function populateExamSelects() {
+        document.querySelectorAll('.exam-select').forEach((sel) => {
+          const prev = sel.value;
+          const all = sel.dataset.includeAll === 'true' ? ['<option value="all">All Exams (9)</option>'] : [];
+          sel.innerHTML = all.concat(EXAM_CATEGORIES.map((c) => `<option value="${c.id}">${c.name}</option>`)).join('');
+          if (prev) sel.value = prev;
+        });
       }
-    });
 
-    // FIRESTORE REAL-TIME LISTENERS
-    let listenersStarted = false;
-    function startListeners() {
-      if (listenersStarted) return;
-      listenersStarted = true;
+      function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          const active = b.dataset.tab === tabId;
+          b.className = active
+            ? 'tab-btn bg-slate-900 text-white border-2 border-slate-900 px-4 py-2 text-xs font-black uppercase cursor-pointer'
+            : 'tab-btn bg-white text-slate-700 border-2 border-slate-300 px-4 py-2 text-xs font-black uppercase cursor-pointer';
+        });
+        ['manageTab', 'bulkTab', 'manualTab', 'thumbnailsTab', 'paymentsTab'].forEach((id) =>
+          document.getElementById(id).classList.toggle('hidden', id !== tabId)
+        );
+      }
 
-      renderThumbnails();
+      function unlockDashboard() {
+        sessionStorage.setItem(AUTH_KEY, '1');
+        document.getElementById('lockScreen').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+        populateExamSelects();
+        startListeners();
+      }
 
-      onSnapshot(
-        collection(db, 'examThumbnails'),
-        (snap) => {
-          setConnection(true, 'Firestore Connected (Live)');
-          savedThumbnails = {};
-          snap.forEach((d) => {
-            savedThumbnails[d.id] = d.data();
-          });
-          renderThumbnails();
-        },
-        (err) => {
-          console.error('Thumbnails Listener Error:', err);
-          setConnection(false, `Error: ${err.code || 'offline'}`);
-          showStatus(`Firestore Read Error: ${err.code || err.message}`, true);
-        }
-      );
+      function startListeners() {
+        if (listenersStarted) return;
+        listenersStarted = true;
 
-      onSnapshot(
-        collection(db, 'mockTests'),
-        (snap) => {
-          testCount.textContent = String(snap.size);
-          if (snap.empty) {
-            testsList.innerHTML = '<p class="text-xs font-semibold text-slate-400">Abhi koi mock test saved nahi hai.</p>';
-            return;
-          }
-          testsList.innerHTML = '';
-          snap.forEach((d) => {
-            const t = d.data();
-            const row = document.createElement('div');
-            row.className = 'flex flex-wrap items-center justify-between gap-2 border border-slate-200 p-3';
-            row.innerHTML = `
-              <div>
-                <p class="text-xs font-black uppercase">${t.title || d.id}</p>
-                <p class="text-[11px] text-slate-500">
-                  ${(t.category || '').toUpperCase()} • ${t.isFree ? 'FREE' : 'PAID'} • ${t.duration || 60} min • ${t.questionCount || 0} Qs
-                </p>
-              </div>
-              <button type="button" class="border border-red-300 text-red-600 hover:bg-red-50 px-2.5 py-1 text-[11px] font-black uppercase cursor-pointer">
-                Delete
-              </button>
-            `;
-            row.querySelector('button').addEventListener('click', async () => {
-              if (!confirm(`Delete "${t.title || d.id}"?`)) return;
-              try {
-                await deleteDoc(doc(db, 'mockTests', d.id));
-                showStatus('Test delete ho gaya.');
-              } catch (err) {
-                showStatus(`Delete FAILED: ${err.code || err.message}`, true);
-              }
+        onSnapshot(
+          collection(db, 'tests'),
+          (s) => {
+            testsCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            renderStats();
+            renderTests();
+            populateMcqSelect();
+          },
+          (err) => toast(`Tests sync error: ${err.code || err.message}`, true)
+        );
+
+        onSnapshot(
+          collection(db, 'examThumbnails'),
+          (s) => {
+            thumbsCache = {};
+            s.forEach((d) => {
+              const x = d.data() || {};
+              thumbsCache[d.id] = x.src || x.url || '';
             });
-            testsList.appendChild(row);
-          });
-        },
-        (err) => {
-          console.error('Tests Listener Error:', err);
-          testsList.innerHTML = `<p class="text-xs font-bold text-red-600">Error: ${err.code || err.message}</p>`;
+            renderThumbs();
+          },
+          (err) => toast(`Thumbnails sync error: ${err.code || err.message}`, true)
+        );
+
+        onSnapshot(
+          collection(db, 'payments'),
+          (s) => {
+            paymentsCache = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+            renderStats();
+            renderPayments();
+          },
+          (err) => toast(`Payments sync error: ${err.code || err.message}`, true)
+        );
+      }
+
+      function renderStats() {
+        const mcqs = testsCache.reduce((sum, t) => sum + (Array.isArray(t.questions) ? t.questions.length : 0), 0);
+        const pending = paymentsCache.filter((p) => String(p.status).toLowerCase() === 'pending').length;
+        document.getElementById('statTests').textContent = String(testsCache.length);
+        document.getElementById('statMcqs').textContent = String(mcqs);
+        document.getElementById('statPending').textContent = String(pending);
+        document.getElementById('pendingBadge').textContent = String(pending);
+      }
+
+      function renderTests() {
+        const q = (document.getElementById('searchTests').value || '').trim().toLowerCase();
+        const f = document.getElementById('filterExam').value || 'all';
+        const rows = testsCache.filter(
+          (t) =>
+            (f === 'all' || t.examId === f) &&
+            (!q || String(t.title || '').toLowerCase().includes(q) || examName(t.examId).toLowerCase().includes(q))
+        );
+        document.getElementById('testsBody').innerHTML = rows.length
+          ? rows
+              .map(
+                (t) => `
+          <tr>
+            <td class="p-3 font-bold">${esc(examName(t.examId))}</td>
+            <td class="p-3 font-semibold">${esc(t.title || 'Untitled')}</td>
+            <td class="p-3 text-xs">+${t.positiveMarks ?? 2} / -${t.negativeMarks ?? 0.5}</td>
+            <td class="p-3 font-bold">${Array.isArray(t.questions) ? t.questions.length : 0}</td>
+            <td class="p-3 text-xs font-black">${t.isFree !== false ? 'FREE' : 'PAID'}</td>
+            <td class="p-3 text-right space-x-2">
+              <button type="button" onclick="window.openQuestions('${t.id}')" class="text-xs font-bold text-slate-700 hover:underline cursor-pointer">Q's</button>
+              <button type="button" onclick="window.openEditTest('${t.id}')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">Edit</button>
+              <button type="button" onclick="window.deleteTest('${t.id}')" class="text-xs font-bold text-rose-600 hover:underline cursor-pointer">Delete</button>
+            </td>
+          </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="6" class="p-4 text-center text-slate-500">No cloud tests yet.</td></tr>';
+      }
+
+      function populateMcqSelect() {
+        const sel = document.getElementById('mcqTestSelect');
+        const prev = sel.value;
+        sel.innerHTML = testsCache.length
+          ? testsCache.map((t) => `<option value="${t.id}">${esc(t.title)}</option>`).join('')
+          : '<option value="">Create test first</option>';
+        if (prev && testsCache.some((t) => t.id === prev)) sel.value = prev;
+      }
+
+      function renderThumbs() {
+        const count = EXAM_CATEGORIES.filter((c) => Boolean(thumbsCache[c.id])).length;
+        document.getElementById('statThumbs').textContent = `${count} / 9`;
+        document.getElementById('thumbGrid').innerHTML = EXAM_CATEGORIES.map((cat) => {
+          const src = thumbsCache[cat.id];
+          return `
+            <div class="bg-white border-2 border-slate-200">
+              <div class="aspect-video bg-slate-900 overflow-hidden">
+                ${src ? `<img src="${esc(src)}" class="w-full h-full object-cover" />` : ''}
+              </div>
+              <div class="p-4 flex justify-between items-center">
+                <span class="text-sm font-black">${esc(cat.name)}</span>
+                <button type="button" onclick="window.removeThumb('${cat.id}')" class="text-xs font-bold text-rose-600 cursor-pointer">Remove</button>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderPayments() {
+        document.getElementById('paymentsBody').innerHTML = paymentsCache.length
+          ? paymentsCache
+              .map(
+                (p) => `
+          <tr>
+            <td class="p-3 font-bold">${esc(p.student || p.userEmail || 'Student')}</td>
+            <td class="p-3">${esc(p.plan || 'Pass')}</td>
+            <td class="p-3 font-mono text-xs">${esc(p.utr || '-')}</td>
+            <td class="p-3 font-black text-xs">${esc(p.status || 'Pending')}</td>
+            <td class="p-3 text-right space-x-2">
+              <button type="button" onclick="window.setPay('${p.id}','Approved')" class="bg-emerald-600 text-white text-xs font-bold px-2.5 py-1 cursor-pointer">Approve</button>
+              <button type="button" onclick="window.setPay('${p.id}','Rejected')" class="bg-rose-600 text-white text-xs font-bold px-2.5 py-1 cursor-pointer">Reject</button>
+            </td>
+          </tr>`
+              )
+              .join('')
+          : '<tr><td colspan="5" class="p-4 text-center text-slate-500">No payments yet.</td></tr>';
+      }
+
+      function compressImage(file, maxW = 960, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const scale = Math.min(1, maxW / img.width);
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', quality));
+            };
+            img.onerror = reject;
+            img.src = String(reader.result || '');
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function parseQuestions(raw, mode = 'auto') {
+        const text = String(raw || '').trim();
+        if (!text) return [];
+        const tryJson = () => {
+          const parsed = JSON.parse(text);
+          const arr = Array.isArray(parsed) ? parsed : parsed.questions;
+          if (!Array.isArray(arr)) throw new Error('JSON must be an array');
+          return arr.map((q, i) => ({
+            id: q.id || `q_${i + 1}`,
+            question: q.question || q.text || '',
+            questionHi: q.questionHi || q.textHi || '',
+            options: Array.isArray(q.options) ? q.options.slice(0, 4) : [],
+            correct: Number(q.correct ?? q.answer ?? 0),
+            solution: q.solution || q.explanation || '',
+          }));
+        };
+        const tryPipe = () => {
+          const mapIdx = { A: 0, B: 1, C: 2, D: 3, '0': 0, '1': 1, '2': 2, '3': 3 };
+          return text
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((line, i) => {
+              const p = line.split('|').map((s) => s.trim());
+              return {
+                id: `q_${i + 1}`,
+                question: p[0] || '',
+                options: [p[1] || '', p[2] || '', p[3] || '', p[4] || ''],
+                correct: mapIdx[String(p[5] || 'A').toUpperCase()] ?? 0,
+                questionHi: p[6] || '',
+                solution: p[7] || '',
+              };
+            });
+        };
+
+        if (mode === 'json') return tryJson();
+        if (mode === 'pipe') return tryPipe();
+        try {
+          return tryJson();
+        } catch {
+          return tryPipe();
         }
+      }
+
+      // GLOBAL ACTIONS
+      window.removeThumb = async (id) => {
+        try {
+          await deleteDoc(doc(db, 'examThumbnails', id));
+          toast('Thumbnail removed');
+        } catch (err) {
+          toast(`Remove failed: ${err.code || err.message}`, true);
+        }
+      };
+
+      window.deleteTest = async (id) => {
+        if (!confirm('Delete test?')) return;
+        try {
+          await deleteDoc(doc(db, 'tests', id));
+          toast('Test deleted');
+        } catch (err) {
+          toast(`Delete failed: ${err.code || err.message}`, true);
+        }
+      };
+
+      window.setPay = async (id, status) => {
+        try {
+          await updateDoc(doc(db, 'payments', id), { status });
+          toast(`Payment ${status}`);
+        } catch (err) {
+          toast(`Update failed: ${err.code || err.message}`, true);
+        }
+      };
+
+      window.openQuestions = (id) => {
+        const t = testsCache.find((x) => x.id === id);
+        if (!t) return;
+        const qs = Array.isArray(t.questions) ? t.questions : [];
+        document.getElementById('drawerTitle').textContent = `${t.title} (${qs.length} Qs)`;
+        document.getElementById('drawerList').innerHTML = qs.length
+          ? qs
+              .map(
+                (q, idx) => `
+            <div class="border border-slate-200 p-3 space-y-1">
+              <p class="text-xs font-black">Q${idx + 1}. ${esc(q.question)}</p>
+              ${q.questionHi ? `<p class="text-xs text-slate-600">${esc(q.questionHi)}</p>` : ''}
+              <p class="text-[11px] font-bold text-emerald-700">Answer: Option ${['A', 'B', 'C', 'D'][q.correct] || 'A'}</p>
+            </div>`
+              )
+              .join('')
+          : '<p class="text-xs text-slate-500">No questions in this test.</p>';
+        document.getElementById('questionDrawer').classList.remove('hidden');
+      };
+
+      window.openEditTest = (id) => {
+        const t = testsCache.find((x) => x.id === id);
+        if (!t) return;
+        editTestId.value = t.id;
+        editExamId.value = t.examId || 'cgl';
+        editTitle.value = t.title || '';
+        editDuration.value = t.duration || '60 Min';
+        editPosMarks.value = t.positiveMarks ?? 2;
+        editNegMarks.value = t.negativeMarks ?? 0.5;
+        editIsFree.value = String(t.isFree !== false);
+        editQuestionsJson.value = JSON.stringify(t.questions || [], null, 2);
+        editModal.classList.remove('hidden');
+      };
+
+      // EVENTS
+      document.getElementById('pinForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (document.getElementById('pinInput').value.trim() === ADMIN_PIN) {
+          document.getElementById('pinError').classList.add('hidden');
+          unlockDashboard();
+        } else {
+          document.getElementById('pinError').classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('lockBtn').addEventListener('click', () => {
+        sessionStorage.removeItem(AUTH_KEY);
+        location.reload();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) =>
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab))
       );
-    }
-  </script>
-</body>
+
+      document.getElementById('quickAddBtn').addEventListener('click', () => switchTab('bulkTab'));
+      document.getElementById('closeDrawer').addEventListener('click', () =>
+        document.getElementById('questionDrawer').classList.add('hidden')
+      );
+      document.getElementById('searchTests').addEventListener('input', renderTests);
+      document.getElementById('filterExam').addEventListener('change', renderTests);
+
+      document.getElementById('fillSampleBulkBtn').addEventListener('click', () => {
+        const sample = [
+          'Capital of India? | Mumbai | New Delhi | Kolkata | Chennai | B | भारत की राजधानी क्या है? | New Delhi is the capital.',
+          '2 + 2 = ? | 3 | 4 | 5 | 6 | B | 2 + 2 कितना होता है? | Basic addition.',
+          'Largest planet? | Mars | Earth | Jupiter | Saturn | C | सबसे बड़ा ग्रह कौन सा है? | Jupiter.',
+        ].join('\n');
+        document.getElementById('bulkPayload').value = sample;
+        document.getElementById('bulkPreviewInfo').textContent = '3 questions detected';
+      });
+
+      document.getElementById('bulkPayload').addEventListener('input', (e) => {
+        try {
+          const qs = parseQuestions(e.target.value, document.getElementById('bulkFormat').value);
+          document.getElementById('bulkPreviewInfo').textContent = `${qs.length} questions detected`;
+        } catch {
+          document.getElementById('bulkPreviewInfo').textContent = 'Invalid format';
+        }
+      });
+
+      document.getElementById('bulkFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const text = await file.text();
+        document.getElementById('bulkPayload').value = text;
+        document.getElementById('bulkPayload').dispatchEvent(new Event('input'));
+      });
+
+      document.getElementById('bulkForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const mode = document.getElementById('bulkFormat').value;
+          const questions = parseQuestions(document.getElementById('bulkPayload').value, mode);
+          if (!questions.length) return toast('Kam se kam 1 question daalein', true);
+          const id = `test_${Date.now()}`;
+          const pos = Number(document.getElementById('bulkPosMarks').value) || 2;
+          const neg = Number(document.getElementById('bulkNegMarks').value) || 0.5;
+          const dur = document.getElementById('bulkDuration').value || '60 Min';
+
+          await setDoc(doc(db, 'tests', id), {
+            examId: document.getElementById('bulkExam').value,
+            title: document.getElementById('bulkTitle').value.trim(),
+            isFree: document.getElementById('bulkAccess').value === 'true',
+            duration: dur,
+            durationMinutes: parseMins(dur),
+            positiveMarks: pos,
+            negativeMarks: neg,
+            questions,
+            updatedAt: new Date().toISOString(),
+          });
+
+          document.getElementById('bulkForm').reset();
+          document.getElementById('bulkPreviewInfo').textContent = '0 questions detected';
+          toast(`Bulk test uploaded (${questions.length} Qs)`);
+          switchTab('manageTab');
+        } catch (err) {
+          toast(`Bulk upload failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      document.getElementById('testForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const id = `test_${Date.now()}`;
+          const dur = document.getElementById('testDuration').value || '60 Min';
+          await setDoc(doc(db, 'tests', id), {
+            examId: document.getElementById('examId').value,
+            title: document.getElementById('testTitle').value.trim(),
+            isFree: document.getElementById('testAccess').value === 'true',
+            duration: dur,
+            durationMinutes: parseMins(dur),
+            targetQuestions: Number(document.getElementById('testTargetQ').value) || 100,
+            positiveMarks: 2,
+            negativeMarks: 0.5,
+            questions: [],
+            updatedAt: new Date().toISOString(),
+          });
+          document.getElementById('testForm').reset();
+          toast('Mock test created');
+        } catch (err) {
+          toast(`Create test failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      document.getElementById('mcqForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const testId = document.getElementById('mcqTestSelect').value;
+        const target = testsCache.find((t) => t.id === testId);
+        if (!target) return toast('Pehle test select karein', true);
+
+        const nextQs = Array.isArray(target.questions) ? [...target.questions] : [];
+        nextQs.push({
+          id: `q_${Date.now()}`,
+          question: document.getElementById('mcqText').value.trim(),
+          questionHi: document.getElementById('mcqTextHi').value.trim(),
+          options: [
+            document.getElementById('optA').value.trim(),
+            document.getElementById('optB').value.trim(),
+            document.getElementById('optC').value.trim(),
+            document.getElementById('optD').value.trim(),
+          ],
+          correct: Number(document.getElementById('mcqCorrect').value) || 0,
+          solution: document.getElementById('mcqSolution').value.trim(),
+        });
+
+        try {
+          await updateDoc(doc(db, 'tests', testId), {
+            questions: nextQs,
+            updatedAt: new Date().toISOString(),
+          });
+          document.getElementById('mcqForm').reset();
+          toast('MCQ saved to test');
+        } catch (err) {
+          toast(`MCQ save failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      document.getElementById('thumbForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const examId = document.getElementById('thumbExam').value;
+        const file = document.getElementById('thumbFile').files?.[0];
+        let src = document.getElementById('thumbUrl').value.trim();
+
+        try {
+          if (file) src = await compressImage(file);
+          if (!src) return toast('Image ya URL do', true);
+          await setDoc(
+            doc(db, 'examThumbnails', examId),
+            { src, updatedAt: new Date().toISOString() },
+            { merge: true }
+          );
+          document.getElementById('thumbFile').value = '';
+          document.getElementById('thumbUrl').value = '';
+          toast('Thumbnail synced');
+        } catch (err) {
+          toast(`Thumbnail save failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      document.getElementById('editTestForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editTestId').value;
+        try {
+          const questions = JSON.parse(document.getElementById('editQuestionsJson').value || '[]');
+          if (!Array.isArray(questions)) throw new Error('Questions must be an array');
+          const dur = document.getElementById('editDuration').value || '60 Min';
+          await updateDoc(doc(db, 'tests', id), {
+            examId: document.getElementById('editExamId').value,
+            title: document.getElementById('editTitle').value.trim(),
+            duration: dur,
+            durationMinutes: parseMins(dur),
+            positiveMarks: Number(document.getElementById('editPosMarks').value) || 2,
+            negativeMarks: Number(document.getElementById('editNegMarks').value) || 0.5,
+            isFree: document.getElementById('editIsFree').value === 'true',
+            questions,
+            updatedAt: new Date().toISOString(),
+          });
+          document.getElementById('editModal').classList.add('hidden');
+          toast('Changes saved');
+        } catch (err) {
+          toast(`Edit failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      ['closeEditModal', 'cancelEditModal'].forEach((id) =>
+        document.getElementById(id).addEventListener('click', () =>
+          document.getElementById('editModal').classList.add('hidden')
+        )
+      );
+
+      document.getElementById('exportBtn').addEventListener('click', () => {
+        const blob = new Blob(
+          [JSON.stringify({ tests: testsCache, examThumbnails: thumbsCache, payments: paymentsCache }, null, 2)],
+          { type: 'application/json' }
+        );
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `pariksha-path-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      });
+
+      document.getElementById('importInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          for (const t of data.tests || []) {
+            if (!t.id) continue;
+            const { id, ...rest } = t;
+            await setDoc(doc(db, 'tests', id), rest, { merge: true });
+          }
+          for (const [k, v] of Object.entries(data.examThumbnails || {})) {
+            await setDoc(doc(db, 'examThumbnails', k), { src: v, updatedAt: new Date().toISOString() }, { merge: true });
+          }
+          toast('Backup imported');
+        } catch (err) {
+          toast(`Import failed: ${err.code || err.message}`, true);
+        }
+      });
+
+      populateExamSelects();
+      if (sessionStorage.getItem(AUTH_KEY) === '1') {
+        unlockDashboard();
+      }
+    </script>
+  </body>
 </html>
