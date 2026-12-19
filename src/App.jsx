@@ -1,192 +1,233 @@
-import React, { useState, useEffect } from 'react';
-import { Trophy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import Footer from './components/layout/Footer';
 import HomeSection from './components/home/HomeSection';
-import CbtTestEngine from './components/cbt/CbtTestEngine';
-import PricingPage from './pages/PricingPage';
 import ExamTestsPage from './pages/ExamTestsPage';
-import AuthPage from './pages/AuthPage';
-import { SSC_EXAMS } from './data/examsData';
-
-const USER_KEY = 'pariksha_path_user';
-
-function readUser() {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function getInitialPage() {
-  const path = window.location.pathname.toLowerCase();
-  if (path === '/admin' || path === '/admin/') {
-    window.location.href = '/admin.html';
-    return 'home';
-  }
-  if (path === '/pricing') return 'pricing';
-  if (path === '/auth' || path === '/login' || path === '/signup') return 'auth';
-  return 'home';
-}
+import PricingPage from './pages/PricingPage';
+import ResultsPage from './pages/ResultsPage';
+import CbtTestEngine from './components/cbt/CbtTestEngine';
+import AuthModal from './components/auth/AuthModal';
+import { auth, db, initAnalytics } from './firebase';
+import {
+  subscribeTests,
+  subscribeThumbnails,
+  subscribePayments,
+  subscribeUserResults,
+  saveResultToCloud,
+  saveUserProfileToCloud,
+} from './services/parikshaSync';
 
 export default function App() {
-  const [page, setPage] = useState(getInitialPage);
-  const [user, setUser] = useState(readUser);
+  const [activePage, setActivePage] = useState('home'); // 'home' | 'tests' | 'results' | 'pricing'
   const [selectedExam, setSelectedExam] = useState(null);
-  const [pendingExam, setPendingExam] = useState(null);
-  const [pendingAction, setPendingAction] = useState(null); // 'examTests' | 'cbt'
+  const [activeTest, setActiveTest] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [authOpen, setAuthOpen] = useState(false);
+
+  const [user, setUser] = useState(null);
+  const [results, setResults] = useState([]);
+  const [tests, setTests] = useState([]);
+  const [thumbnails, setThumbnails] = useState({});
+  const [payments, setPayments] = useState([]);
 
   useEffect(() => {
-    const handlePopState = () => {
-      setPage(getInitialPage());
+    initAnalytics();
+
+    const unsubTests = subscribeTests(setTests);
+    const unsubThumbs = subscribeThumbnails(setThumbnails);
+    const unsubPayments = subscribePayments(setPayments);
+
+    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        setUser(null);
+        setResults([]);
+        return;
+      }
+
+      const baseUser = {
+        uid: fbUser.uid,
+        name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Student',
+        email: fbUser.email || '',
+        photoURL: fbUser.photoURL || '',
+      };
+
+      try {
+        const snap = await getDoc(doc(db, 'users', fbUser.uid));
+        setUser(snap.exists() ? { ...baseUser, ...snap.data() } : baseUser);
+      } catch {
+        setUser(baseUser);
+      }
+    });
+
+    return () => {
+      unsubTests();
+      unsubThumbs();
+      unsubPayments();
+      unsubAuth();
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigate = (p) => {
-    if (p === 'admin') {
-      window.location.href = '/admin.html';
+  useEffect(() => {
+    const uid = user?.uid || user?.id;
+    if (!uid) {
+      setResults([]);
       return;
     }
-    setPage(p);
-    if (p === 'pricing') {
-      window.history.pushState({}, '', '/pricing');
-    } else if (p === 'auth') {
-      window.history.pushState({}, '', '/auth');
-    } else {
-      window.history.pushState({}, '', '/');
+    return subscribeUserResults(uid, setResults);
+  }, [user]);
+
+  const handleNavigate = (page) => {
+    if (page === 'auth' || page === 'login' || page === 'signup') {
+      setAuthOpen(true);
+      return;
+    }
+    setActiveTest(null);
+    setActivePage(page);
+    if (page === 'home') {
+      setSelectedExam(null);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Agar user logged in nahi hai to pehle AuthPage par bhejo
-  const requireAuthThen = (exam, action) => {
-    if (!user) {
-      setPendingExam(exam);
-      setPendingAction(action);
-      navigate('auth');
-      return false;
-    }
-    return true;
-  };
-
-  const openExamTests = (exam) => {
-    if (!requireAuthThen(exam, 'examTests')) return;
+  const handleSelectExam = (exam) => {
+    setActiveTest(null);
     setSelectedExam(exam);
-    setPage('examTests');
-    window.history.pushState({}, '', '/');
+    setActivePage('tests');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const startTest = (exam) => {
-    if (!requireAuthThen(exam, 'cbt')) return;
-    setSelectedExam(exam);
-    setPage('cbt');
+  const handleStartTest = (test) => {
+    setActiveTest(test);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAuthSuccess = (loggedInUser) => {
-    setUser(loggedInUser);
-    localStorage.setItem(USER_KEY, JSON.stringify(loggedInUser));
+  const handleExitTest = () => {
+    setActiveTest(null);
+    setActivePage('tests');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-    if (pendingExam && pendingAction) {
-      setSelectedExam(pendingExam);
-      setPage(pendingAction);
-      setPendingExam(null);
-      setPendingAction(null);
-      window.history.pushState({}, '', '/');
-    } else {
-      navigate('home');
+  const handleCompleteTest = async (result) => {
+    const entry = {
+      ...result,
+      id: `res-${Date.now()}`,
+      completedAt: new Date().toISOString(),
+    };
+    setResults((prev) => [entry, ...prev]);
+
+    const uid = user?.uid || user?.id;
+    if (uid) {
+      try {
+        await saveResultToCloud(uid, entry);
+      } catch {
+        // ignore cloud write error
+      }
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLogout = () => {
+  const handleAuthSuccess = async (userData) => {
+    setUser(userData);
+    setAuthOpen(false);
+    try {
+      await saveUserProfileToCloud(userData);
+    } catch {
+      // ignore profile save error
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // ignore signout error
+    }
     setUser(null);
-    localStorage.removeItem(USER_KEY);
-    navigate('home');
+    setResults([]);
   };
+
+  if (activeTest) {
+    return (
+      <div className="w-full min-h-screen bg-[#F8FAFC] desktop-zoom-fit">
+        <CbtTestEngine
+          test={activeTest}
+          onExit={handleExitTest}
+          onComplete={handleCompleteTest}
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="w-full min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 desktop-zoom-fit">
       <Navbar
-        user={user}
-        onLogout={handleLogout}
-        onNavigate={navigate}
+        activePage={activePage}
+        onNavigate={handleNavigate}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        onSearchChange={setSearchQuery}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={handleLogout}
       />
 
-      <main className="flex-1">
-        {page === 'cbt' && (
-          <CbtTestEngine
-            exam={selectedExam}
-            onExit={() => navigate('examTests')}
-          />
-        )}
-
-        {(page === 'home' || page === 'tests') && (
+      <main className="w-full flex-1 pb-16 md:pb-0">
+        {activePage === 'home' && (
           <HomeSection
             searchQuery={searchQuery}
-            onStartTest={openExamTests}
-            onBrowseTests={() => navigate('tests')}
+            onNavigate={handleNavigate}
+            onSelectExam={handleSelectExam}
+            tests={tests}
+            thumbnails={thumbnails}
           />
         )}
 
-        {page === 'examTests' && (
+        {activePage === 'tests' && (
           <ExamTestsPage
             exam={selectedExam}
-            onBack={() => navigate('home')}
-            onStartTest={startTest}
-            onUnlock={() => navigate('pricing')}
+            selectedExam={selectedExam}
+            searchQuery={searchQuery}
+            onBack={() => handleNavigate('home')}
+            onSelectExam={handleSelectExam}
+            onStartTest={handleStartTest}
+            tests={tests}
+            thumbnails={thumbnails}
           />
         )}
 
-        {page === 'pricing' && (
-          <PricingPage onBack={() => navigate('home')} />
+        {activePage === 'results' && (
+          <ResultsPage
+            results={results}
+            onNavigate={handleNavigate}
+          />
         )}
 
-        {page === 'analytics' && (
-          <section className="max-w-3xl mx-auto px-4 py-14">
-            <div className="bg-white border-2 border-slate-900 p-8 sm:p-10 text-center">
-              <div className="w-14 h-14 bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mx-auto mb-4">
-                <Trophy className="w-7 h-7" />
-              </div>
-              <h2 className="text-2xl font-black text-slate-900">
-                Your Result Dashboard
-              </h2>
-              <p className="text-slate-600 mt-2 max-w-md mx-auto">
-                Complete any mock test to unlock your accuracy score, time taken,
-                and question-wise solutions.
-              </p>
-              <button
-                type="button"
-                onClick={() => openExamTests(SSC_EXAMS[0])}
-                className="mt-6 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-7 py-3 cursor-pointer transition-colors"
-              >
-                Explore SSC CGL Mock Tests
-              </button>
-            </div>
-          </section>
-        )}
-
-        {page === 'auth' && (
-          <AuthPage
+        {activePage === 'pricing' && (
+          <PricingPage
             user={user}
-            onAuthSuccess={handleAuthSuccess}
-            onLogout={handleLogout}
-            onBack={() => navigate('home')}
+            payments={payments}
+            onNavigate={handleNavigate}
+            onOpenAuth={() => setAuthOpen(true)}
           />
         )}
       </main>
 
-      {page !== 'cbt' && <Footer onNavigate={navigate} />}
-      <MobileBottomNav activeTab={page} onNavigate={navigate} />
+      <Footer onNavigate={handleNavigate} />
+
+      <MobileBottomNav
+        activePage={activePage}
+        onNavigate={handleNavigate}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+      />
+
+      {authOpen && (
+        <AuthModal
+          onClose={() => setAuthOpen(false)}
+          onSuccess={handleAuthSuccess}
+        />
+      )}
     </div>
   );
 }

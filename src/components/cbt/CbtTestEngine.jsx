@@ -1,292 +1,113 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Clock,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Flag,
   CheckCircle2,
   XCircle,
-  Menu,
-  X,
-  RotateCcw,
   AlertTriangle,
+  Award,
+  ArrowLeft,
+  RotateCcw,
 } from 'lucide-react';
 
-function extractArrayFromValue(val) {
-  if (!val) return [];
-  if (typeof val === 'string') {
-    try {
-      return extractArrayFromValue(JSON.parse(val));
-    } catch {
-      return [];
+function parseDurationSeconds(test) {
+  if (!test) return 60 * 60;
+
+  if (typeof test.durationMinutes === 'number' && test.durationMinutes > 0) {
+    return Math.round(test.durationMinutes * 60);
+  }
+  if (typeof test.duration === 'number' && test.duration > 0) {
+    return Math.round(test.duration * 60);
+  }
+  if (typeof test.duration === 'string') {
+    const match = test.duration.match(/(\d+(\.\d+)?)/);
+    if (match) {
+      const mins = parseFloat(match[1]);
+      if (mins > 0) return Math.round(mins * 60);
     }
   }
-  if (Array.isArray(val)) return val;
-  if (typeof val === 'object') {
-    const nested =
-      val.questionsBank ||
-      val.questions ||
-      val.questionBank ||
-      val.mcqs ||
-      val.items ||
-      val.data;
-    if (Array.isArray(nested) && nested.length > 0) return nested;
-  }
-  return [];
-}
-
-function findQuestionsInLocalStorage(targetTest) {
-  try {
-    const targetId = String(targetTest?.id ?? targetTest?._id ?? targetTest?.testId ?? '');
-    const targetTitle = String(targetTest?.title ?? targetTest?.name ?? '').toLowerCase().trim();
-    const keys = Object.keys(localStorage);
-
-    let fallbackFound = null;
-
-    for (const key of keys) {
-      const lowerKey = key.toLowerCase();
-      if (
-        !lowerKey.includes('pariksha') &&
-        !lowerKey.includes('test') &&
-        !lowerKey.includes('mcq') &&
-        !lowerKey.includes('question') &&
-        !lowerKey.includes('exam') &&
-        !lowerKey.includes('admin')
-      ) {
-        continue;
-      }
-
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-
-      let parsed;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        continue;
-      }
-
-      if (Array.isArray(parsed)) {
-        const looksLikeQuestion =
-          parsed[0] && (parsed[0].question || parsed[0].q || parsed[0].options || parsed[0].text);
-        if (looksLikeQuestion) {
-          return {
-            title: targetTest?.title || targetTest?.name || 'Mock Test',
-            questions: parsed,
-          };
-        }
-
-        for (const t of parsed) {
-          if (!t || typeof t !== 'object') continue;
-          const qList = extractArrayFromValue(t);
-          if (qList.length === 0) continue;
-
-          const tId = String(t.id ?? t._id ?? t.testId ?? '');
-          const tTitle = String(t.title ?? t.name ?? '').toLowerCase().trim();
-
-          if ((targetId && tId === targetId) || (targetTitle && tTitle === targetTitle)) {
-            return { title: t.title || t.name || 'Mock Test', questions: qList };
-          }
-          if (!fallbackFound) {
-            fallbackFound = { title: t.title || t.name || 'Mock Test', questions: qList };
-          }
-        }
-      }
-
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        if (Array.isArray(parsed.tests)) {
-          for (const t of parsed.tests) {
-            const qList = extractArrayFromValue(t);
-            if (qList.length > 0 && !fallbackFound) {
-              fallbackFound = { title: t.title || t.name || 'Mock Test', questions: qList };
-            }
-          }
-        } else {
-          for (const [subKey, subVal] of Object.entries(parsed)) {
-            const qList = extractArrayFromValue(subVal);
-            if (qList.length === 0) continue;
-            if (targetId && subKey === targetId) {
-              return { title: targetTest?.title || subVal?.title || 'Mock Test', questions: qList };
-            }
-            if (!fallbackFound) {
-              fallbackFound = {
-                title: targetTest?.title || subVal?.title || 'Mock Test',
-                questions: qList,
-              };
-            }
-          }
-        }
-      }
-    }
-
-    return fallbackFound;
-  } catch {
-    return null;
-  }
-}
-
-function normalizeQuestionList(rawList, testMeta) {
-  return rawList.map((item, idx) => {
-    const rawOptions =
-      Array.isArray(item?.options) && item.options.length > 0
-        ? item.options
-        : [
-            item?.optionA ?? item?.optA ?? item?.a ?? item?.A ?? 'Option A',
-            item?.optionB ?? item?.optB ?? item?.b ?? item?.B ?? 'Option B',
-            item?.optionC ?? item?.optC ?? item?.c ?? item?.C ?? 'Option C',
-            item?.optionD ?? item?.optD ?? item?.d ?? item?.D ?? 'Option D',
-          ];
-
-    let parsedCorrect = 0;
-    const rawAns = item?.correctIndex ?? item?.answerIndex ?? item?.correct ?? item?.answer ?? item?.ans;
-    if (typeof rawAns === 'number') {
-      parsedCorrect = rawAns;
-    } else if (typeof rawAns === 'string') {
-      const upper = rawAns.trim().toUpperCase();
-      if (['A', 'B', 'C', 'D'].includes(upper)) {
-        parsedCorrect = ['A', 'B', 'C', 'D'].indexOf(upper);
-      } else if (!Number.isNaN(Number(upper))) {
-        parsedCorrect = Number(upper);
-      }
-    }
-
-    return {
-      id: item?.id ?? `q-${idx + 1}`,
-      subject: item?.subject || item?.section || testMeta?.subject || testMeta?.examName || 'General',
-      question: item?.question || item?.q || item?.text || item?.questionEn || `Question ${idx + 1}`,
-      questionHi: item?.questionHi || item?.q_hi || item?.hindi || item?.question_hi || '',
-      options: rawOptions.map((opt) => (typeof opt === 'string' ? opt : String(opt ?? ''))),
-      correctIndex: Math.min(Math.max(parsedCorrect, 0), Math.max(rawOptions.length - 1, 0)),
-      solution: item?.solution || item?.explanation || '',
-    };
-  });
+  return 60 * 60; // Safe default: 60 minutes
 }
 
 function formatTime(totalSeconds) {
-  const safe = Math.max(0, Number(totalSeconds) || 0);
+  const safe = Math.max(0, Math.floor(totalSeconds || 0));
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export default function CbtTestEngine(props) {
-  const incomingTest = props.test || props.activeTest || props.selectedTest || props.mockTest || {};
-  const onExit = props.onExit || props.onBack || props.onClose;
-  const onSubmit = props.onSubmit;
-  const onComplete = props.onComplete;
+export default function CbtTestEngine({ test, onExit, onComplete }) {
+  const questions = useMemo(() => {
+    const raw = test?.questionsBank || test?.questions || [];
+    return Array.isArray(raw) ? raw : [];
+  }, [test]);
 
-  const { title: resolvedTitle, questions } = useMemo(() => {
-    const directList =
-      extractArrayFromValue(incomingTest?.questionsBank).length > 0
-        ? extractArrayFromValue(incomingTest?.questionsBank)
-        : extractArrayFromValue(incomingTest?.questions).length > 0
-          ? extractArrayFromValue(incomingTest?.questions)
-          : extractArrayFromValue(props.questions);
+  const initialSeconds = useMemo(() => parseDurationSeconds(test), [test]);
+  const posMarks = Number(test?.posMarks ?? 2);
+  const negMarks = Number(test?.negMarks ?? 0.5);
 
-    if (directList.length > 0) {
-      return {
-        title: incomingTest?.title || incomingTest?.name || 'Mock Test',
-        questions: normalizeQuestionList(directList, incomingTest),
-      };
-    }
-
-    const scanned = findQuestionsInLocalStorage(incomingTest);
-    if (scanned && scanned.questions.length > 0) {
-      return {
-        title: incomingTest?.title || incomingTest?.name || scanned.title || 'Mock Test',
-        questions: normalizeQuestionList(scanned.questions, incomingTest),
-      };
-    }
-
-    return {
-      title: incomingTest?.title || incomingTest?.name || 'Untitled',
-      questions: [],
-    };
-  }, [incomingTest, props.questions]);
-
-  const durationMinutes = Number(incomingTest?.duration || incomingTest?.durationMinutes || 60);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [marked, setMarked] = useState({});
-  const [visited, setVisited] = useState({ 0: true });
-  const [timeLeft, setTimeLeft] = useState(durationMinutes * 60);
-  const [language, setLanguage] = useState('en');
-  const [showPalette, setShowPalette] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(initialSeconds);
   const [submitted, setSubmitted] = useState(false);
+  const [showHindi, setShowHindi] = useState(false);
 
+  const timerReadyRef = useRef(false);
+
+  // Sync timer when test changes
   useEffect(() => {
+    setTimeLeft(initialSeconds);
+    setSubmitted(false);
     setCurrentIndex(0);
     setAnswers({});
     setMarked({});
-    setVisited({ 0: true });
-    setTimeLeft(durationMinutes * 60);
-    setSubmitted(false);
-  }, [incomingTest?.id, durationMinutes]);
+    timerReadyRef.current = true;
+  }, [initialSeconds, test?.id]);
 
+  // Countdown timer
   useEffect(() => {
     if (submitted || questions.length === 0) return;
-    if (timeLeft <= 0) {
-      handleFinalSubmit();
-      return;
-    }
+
     const timer = setInterval(() => {
-      setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
+
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeLeft, submitted, questions.length]);
-
-  const safeIndex = Math.min(Math.max(currentIndex, 0), Math.max(questions.length - 1, 0));
-  const currentQuestion = questions[safeIndex];
-
-  const handleGoTo = (idx) => {
-    if (idx < 0 || idx >= questions.length) return;
-    setCurrentIndex(idx);
-    setVisited((prev) => ({ ...prev, [idx]: true }));
-    setShowPalette(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSelectOption = (optIdx) => {
-    if (!currentQuestion) return;
-    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: optIdx }));
-  };
-
-  const handleClearResponse = () => {
-    if (!currentQuestion) return;
-    setAnswers((prev) => {
-      const next = { ...prev };
-      delete next[currentQuestion.id];
-      return next;
-    });
-  };
-
-  const handleToggleMark = () => {
-    if (!currentQuestion) return;
-    setMarked((prev) => ({ ...prev, [currentQuestion.id]: !prev[currentQuestion.id] }));
-  };
+  }, [submitted, questions.length]);
 
   const calculateResult = () => {
     let correct = 0;
     let wrong = 0;
     let skipped = 0;
 
-    questions.forEach((q) => {
-      const chosen = answers[q.id];
-      if (chosen === undefined) skipped += 1;
-      else if (chosen === q.correctIndex) correct += 1;
-      else wrong += 1;
+    questions.forEach((q, idx) => {
+      const selected = answers[idx];
+      if (selected === undefined || selected === null) {
+        skipped += 1;
+      } else if (Number(selected) === Number(q.correctIndex ?? q.answer ?? 0)) {
+        correct += 1;
+      } else {
+        wrong += 1;
+      }
     });
 
-    const marksPerQ = Number(incomingTest?.marksPerQuestion || 2);
-    const negativeMarks = Number(incomingTest?.negativeMarks ?? 0.5);
-    const score = Number((correct * marksPerQ - wrong * negativeMarks).toFixed(2));
-    const totalMarks = questions.length * marksPerQ;
-    const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : 0;
+    const totalMarks = questions.length * posMarks;
+    const score = Number((correct * posMarks - wrong * negMarks).toFixed(2));
+    const attempted = correct + wrong;
+    const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : 0;
 
     return {
-      testId: incomingTest?.id,
-      testTitle: resolvedTitle,
+      testId: test?.id || 'ssc-test',
+      testTitle: test?.title || 'SSC CBT Mock Test',
       totalQuestions: questions.length,
       correct,
       wrong,
@@ -294,37 +115,42 @@ export default function CbtTestEngine(props) {
       score,
       totalMarks,
       accuracy,
-      timeTaken: durationMinutes * 60 - timeLeft,
-      answers,
-      questions,
     };
   };
 
-  const handleFinalSubmit = () => {
+  const handleSubmit = () => {
     if (submitted) return;
-    const result = calculateResult();
     setSubmitted(true);
-    if (typeof onSubmit === 'function') onSubmit(result);
+    const result = calculateResult();
     if (typeof onComplete === 'function') onComplete(result);
   };
 
-  if (!currentQuestion || questions.length === 0) {
+  // Auto-submit ONLY when timer genuinely counts down to 0
+  useEffect(() => {
+    if (
+      timerReadyRef.current &&
+      !submitted &&
+      questions.length > 0 &&
+      initialSeconds > 0 &&
+      timeLeft === 0
+    ) {
+      handleSubmit();
+    }
+  }, [timeLeft, submitted, questions.length, initialSeconds]);
+
+  if (questions.length === 0) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white border border-slate-200 p-6 text-center shadow-sm">
-          <div className="w-12 h-12 mx-auto mb-3 bg-amber-100 text-amber-600 flex items-center justify-center">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-900">
-            Is Mock Test mein Questions nahi mile
-          </h2>
-          <p className="text-sm text-slate-600 mt-2">
-            Admin panel se is browser mein <strong>{resolvedTitle}</strong> ke questions upload karke dobara try karein.
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
+        <div className="bg-white border-2 border-slate-900 p-8 max-w-md w-full text-center rounded-none">
+          <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-black text-slate-900">Is Mock Test mein Questions nahi hain</h2>
+          <p className="text-xs text-slate-600 mt-1">
+            Admin Panel mein jaakar is test mein MCQs add ya bulk upload karein.
           </p>
           <button
             type="button"
             onClick={() => onExit && onExit()}
-            className="mt-5 px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
+            className="mt-5 px-5 py-2.5 bg-[#1D4ED8] text-white text-xs font-extrabold uppercase tracking-wider rounded-none"
           >
             Back to Tests
           </button>
@@ -336,43 +162,63 @@ export default function CbtTestEngine(props) {
   if (submitted) {
     const res = calculateResult();
     return (
-      <div className="min-h-screen bg-slate-50 p-4 md:p-8">
-        <div className="max-w-2xl mx-auto bg-white border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-xl font-bold text-slate-900">Test Submitted</h2>
-          <p className="text-sm text-slate-600 mt-1">{res.testTitle}</p>
+      <div className="min-h-screen bg-[#F8FAFC] py-8 px-3 sm:px-6">
+        <div className="max-w-3xl mx-auto bg-white border-2 border-slate-900 p-6 sm:p-8 rounded-none shadow-lg">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-[#1D4ED8]">
+                Test Submitted
+              </p>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
+                {res.testTitle}
+              </h1>
+            </div>
+            <Award className="w-10 h-10 text-[#F59E0B] shrink-0" />
+          </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-            <div className="border border-slate-200 p-3 text-center">
-              <div className="text-xs text-slate-500">Score</div>
-              <div className="text-lg font-bold text-slate-900">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="bg-slate-900 text-white p-4 text-center rounded-none">
+              <div className="text-[10px] font-bold uppercase text-slate-300">Score</div>
+              <div className="text-xl font-black mt-1">
                 {res.score} / {res.totalMarks}
               </div>
             </div>
-            <div className="border border-emerald-200 bg-emerald-50 p-3 text-center">
-              <div className="text-xs text-emerald-700 flex items-center justify-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Correct
-              </div>
-              <div className="text-lg font-bold text-emerald-700">{res.correct}</div>
+            <div className="bg-emerald-50 border border-emerald-200 p-4 text-center rounded-none">
+              <div className="text-[10px] font-bold uppercase text-emerald-700">Correct</div>
+              <div className="text-xl font-black text-emerald-800 mt-1">{res.correct}</div>
             </div>
-            <div className="border border-rose-200 bg-rose-50 p-3 text-center">
-              <div className="text-xs text-rose-700 flex items-center justify-center gap-1">
-                <XCircle className="w-3.5 h-3.5" /> Wrong
-              </div>
-              <div className="text-lg font-bold text-rose-700">{res.wrong}</div>
+            <div className="bg-rose-50 border border-rose-200 p-4 text-center rounded-none">
+              <div className="text-[10px] font-bold uppercase text-rose-700">Wrong</div>
+              <div className="text-xl font-black text-rose-800 mt-1">{res.wrong}</div>
             </div>
-            <div className="border border-slate-200 p-3 text-center">
-              <div className="text-xs text-slate-500">Accuracy</div>
-              <div className="text-lg font-bold text-slate-900">{res.accuracy}%</div>
+            <div className="bg-blue-50 border border-blue-200 p-4 text-center rounded-none">
+              <div className="text-[10px] font-bold uppercase text-blue-700">Accuracy</div>
+              <div className="text-xl font-black text-[#1D4ED8] mt-1">{res.accuracy}%</div>
             </div>
           </div>
 
-          <div className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
             <button
               type="button"
               onClick={() => onExit && onExit()}
-              className="px-5 py-2.5 bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold uppercase tracking-wider rounded-none"
             >
-              Back to Exams
+              <ArrowLeft className="w-4 h-4" />
+              Back to Tests
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAnswers({});
+                setMarked({});
+                setCurrentIndex(0);
+                setTimeLeft(initialSeconds);
+                setSubmitted(false);
+              }}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold uppercase tracking-wider rounded-none"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Re-Attempt Test
             </button>
           </div>
         </div>
@@ -380,147 +226,191 @@ export default function CbtTestEngine(props) {
     );
   }
 
-  const selectedOption = answers[currentQuestion.id];
-  const isMarked = !!marked[currentQuestion.id];
-  const answeredCount = Object.keys(answers).length;
-  const markedCount = Object.values(marked).filter(Boolean).length;
+  const currentQ = questions[currentIndex];
+  const options = Array.isArray(currentQ?.options) ? currentQ.options : [];
+  const selectedOpt = answers[currentIndex];
+  const isMarked = Boolean(marked[currentIndex]);
+  const isLowTime = timeLeft <= 300;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col">
-      {/* Top Bar (hamesha upar dikhega) */}
-      <header className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
-        <div className="min-w-0">
-          <h1 className="text-sm sm:text-base font-bold truncate">{resolvedTitle}</h1>
-          <p className="text-xs text-slate-300 truncate">
-            {currentQuestion.subject} • Q {safeIndex + 1} / {questions.length}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="flex items-center gap-1.5 bg-slate-800 px-3 py-1.5 text-xs sm:text-sm font-mono font-semibold border border-slate-700">
-            <Clock className="w-4 h-4 text-amber-400" />
-            <span>{formatTime(timeLeft)}</span>
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+      {/* Top CBT Header */}
+      <header className="bg-[#0F172A] text-white border-b-2 border-[#1D4ED8] sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-black truncate">
+              {test?.title || 'SSC CBT Mock Test'}
+            </h1>
+            <p className="text-[10px] sm:text-xs text-slate-300">
+              Q {currentIndex + 1} of {questions.length} • +{posMarks} / -{negMarks}
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setLanguage((prev) => (prev === 'en' ? 'hi' : 'en'))}
-            className="hidden sm:inline-flex px-2.5 py-1.5 text-xs font-semibold border border-slate-600 hover:bg-slate-800"
-          >
-            {language === 'en' ? 'हिन्दी' : 'EN'}
-          </button>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowHindi((h) => !h)}
+              className="px-2.5 py-1.5 border border-slate-600 text-[10px] sm:text-xs font-bold uppercase rounded-none hover:border-white"
+            >
+              {showHindi ? 'EN' : 'HI / EN'}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowPalette((prev) => !prev)}
-            className="lg:hidden p-1.5 border border-slate-600 hover:bg-slate-800"
-            aria-label="Toggle Question Palette"
-          >
-            {showPalette ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-sm sm:text-base font-black rounded-none border ${
+                isLowTime
+                  ? 'bg-rose-600 border-rose-400 text-white'
+                  : 'bg-slate-800 border-slate-600 text-[#F59E0B]'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>{formatTime(timeLeft)}</span>
+            </div>
 
-          <button
-            type="button"
-            onClick={handleFinalSubmit}
-            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-xs sm:text-sm font-semibold"
-          >
-            Submit
-          </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              className="hidden sm:inline-flex px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-none"
+            >
+              Submit
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Middle Area (sirf yeh scroll hoga) */}
-      <div className="flex-1 flex min-h-0 relative">
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6 pb-24">
-          <div className="max-w-4xl mx-auto bg-white border border-slate-200 p-4 sm:p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
-              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200">
-                {currentQuestion.subject}
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Question Area */}
+        <section className="lg:col-span-8 bg-white border border-slate-200 p-4 sm:p-6 flex flex-col justify-between rounded-none shadow-sm">
+          <div>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+              <span className="text-xs font-black uppercase tracking-wider text-[#1D4ED8]">
+                Question {currentIndex + 1}
               </span>
-              <span className="text-xs text-slate-500 font-medium">
-                Question {safeIndex + 1} of {questions.length}
-              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setMarked((prev) => ({ ...prev, [currentIndex]: !prev[currentIndex] }))
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold border rounded-none ${
+                  isMarked
+                    ? 'bg-amber-50 border-amber-400 text-amber-800'
+                    : 'bg-white border-slate-300 text-slate-600'
+                }`}
+              >
+                <Flag className="w-3.5 h-3.5" />
+                {isMarked ? 'Marked' : 'Mark for Review'}
+              </button>
             </div>
 
-            <div className="text-base sm:text-lg font-medium text-slate-900 leading-relaxed whitespace-pre-line">
-              {language === 'hi' && currentQuestion.questionHi
-                ? currentQuestion.questionHi
-                : currentQuestion.question}
-            </div>
+            <p className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
+              {currentQ?.question || currentQ?.q || 'Question text missing'}
+            </p>
 
-            <div className="mt-5 space-y-3">
-              {currentQuestion.options.map((opt, idx) => {
-                const isSelected = selectedOption === idx;
-                const letter = String.fromCharCode(65 + idx);
+            {showHindi && currentQ?.questionHi && (
+              <p className="text-sm sm:text-base font-semibold text-slate-700 mt-2.5 pt-2.5 border-t border-slate-100 leading-relaxed">
+                {currentQ.questionHi}
+              </p>
+            )}
+
+            <div className="space-y-2.5 mt-5">
+              {options.map((opt, idx) => {
+                const isSelected = selectedOpt === idx;
+                const letter = ['A', 'B', 'C', 'D'][idx] || idx + 1;
                 return (
                   <button
-                    key={`${currentQuestion.id}-opt-${idx}`}
+                    key={idx}
                     type="button"
-                    onClick={() => handleSelectOption(idx)}
-                    className={`w-full text-left p-3.5 border transition flex items-start gap-3 ${
+                    onClick={() => setAnswers((prev) => ({ ...prev, [currentIndex]: idx }))}
+                    className={`w-full text-left flex items-center gap-3 p-3.5 border transition rounded-none ${
                       isSelected
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-900'
-                        : 'border-slate-200 hover:border-slate-400 bg-white text-slate-800'
+                        ? 'bg-blue-50 border-[#1D4ED8] text-slate-900'
+                        : 'bg-white border-slate-300 hover:border-slate-500 text-slate-800'
                     }`}
                   >
                     <span
-                      className={`w-6 h-6 shrink-0 flex items-center justify-center text-xs font-bold border ${
+                      className={`w-7 h-7 shrink-0 flex items-center justify-center text-xs font-black border rounded-none ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-slate-100 text-slate-700 border-slate-300'
+                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                          : 'bg-slate-100 border-slate-300 text-slate-700'
                       }`}
                     >
                       {letter}
                     </span>
-                    <span className="text-sm sm:text-base">{opt}</span>
+                    <span className="text-sm font-medium">{opt}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-        </main>
 
-        {/* Question Palette Sidebar */}
-        <aside
-          className={`${
-            showPalette ? 'fixed inset-y-0 right-0 z-[60] flex' : 'hidden'
-          } lg:flex flex-col w-72 bg-white border-l border-slate-200 p-4 shadow-lg lg:shadow-none shrink-0`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-slate-900">Question Palette</h3>
-            <button
-              type="button"
-              onClick={() => setShowPalette(false)}
-              className="lg:hidden p-1 text-slate-500 hover:text-slate-900"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          {/* Bottom Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-5 mt-6 border-t border-slate-200">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentIndex === 0}
+                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                className="inline-flex items-center gap-1 px-3.5 py-2 border border-slate-300 text-xs font-bold text-slate-700 disabled:opacity-40 rounded-none"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Prev
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setAnswers((prev) => {
+                    const copy = { ...prev };
+                    delete copy[currentIndex];
+                    return copy;
+                  })
+                }
+                className="px-3.5 py-2 border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50 rounded-none"
+              >
+                Clear
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentIndex < questions.length - 1) {
+                    setCurrentIndex((i) => i + 1);
+                  } else {
+                    handleSubmit();
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-5 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold uppercase tracking-wider rounded-none"
+              >
+                <span>{currentIndex < questions.length - 1 ? 'Save & Next' : 'Finish Test'}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+        </section>
 
-          <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 mb-4">
-            <div>Answered: <strong>{answeredCount}</strong></div>
-            <div>Marked: <strong>{markedCount}</strong></div>
-          </div>
+        {/* Right Question Palette */}
+        <aside className="lg:col-span-4 bg-white border border-slate-200 p-4 rounded-none shadow-sm h-fit">
+          <h2 className="text-xs font-black uppercase tracking-wider text-slate-800 mb-3">
+            Question Palette
+          </h2>
+          <div className="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-2">
+            {questions.map((_, idx) => {
+              const answered = answers[idx] !== undefined;
+              const active = idx === currentIndex;
+              const mark = marked[idx];
 
-          <div className="grid grid-cols-5 gap-2 overflow-y-auto flex-1 content-start">
-            {questions.map((q, idx) => {
-              const isCurrent = idx === safeIndex;
-              const isAns = answers[q.id] !== undefined;
-              const isMrk = !!marked[q.id];
-              const isVis = !!visited[idx];
-
-              let style = 'bg-slate-100 text-slate-700 border-slate-300';
-              if (isMrk) style = 'bg-purple-600 text-white border-purple-600';
-              else if (isAns) style = 'bg-emerald-600 text-white border-emerald-600';
-              else if (isVis) style = 'bg-amber-100 text-amber-800 border-amber-300';
+              let cls = 'bg-slate-100 text-slate-700 border-slate-300';
+              if (mark) cls = 'bg-amber-400 text-slate-900 border-amber-500';
+              else if (answered) cls = 'bg-emerald-600 text-white border-emerald-700';
 
               return (
                 <button
-                  key={q.id}
+                  key={idx}
                   type="button"
-                  onClick={() => handleGoTo(idx)}
-                  className={`h-9 text-xs font-bold border transition ${style} ${
-                    isCurrent ? 'ring-2 ring-indigo-600 ring-offset-1' : ''
+                  onClick={() => setCurrentIndex(idx)}
+                  className={`h-9 text-xs font-extrabold border rounded-none ${cls} ${
+                    active ? 'ring-2 ring-[#1D4ED8] ring-offset-1' : ''
                   }`}
                 >
                   {idx + 1}
@@ -529,73 +419,30 @@ export default function CbtTestEngine(props) {
             })}
           </div>
 
+          <div className="mt-5 pt-4 border-t border-slate-200 space-y-2 text-xs text-slate-600">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Answered
+              </span>
+              <strong>{Object.keys(answers).length}</strong>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5">
+                <XCircle className="w-3.5 h-3.5 text-slate-400" /> Unanswered
+              </span>
+              <strong>{questions.length - Object.keys(answers).length}</strong>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={() => onExit && onExit()}
-            className="mt-4 w-full py-2 text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50"
+            onClick={handleSubmit}
+            className="w-full mt-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-none"
           >
-            Exit Test
+            Submit Final Test
           </button>
         </aside>
-      </div>
-
-      {/* Fixed Bottom Action Bar (Prev / Next hamesha dikhega) */}
-      <footer className="bg-white border-t border-slate-200 px-3 sm:px-6 py-3 flex items-center justify-between gap-2 shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleToggleMark}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border ${
-              isMarked
-                ? 'bg-purple-600 text-white border-purple-600'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            <Flag className="w-4 h-4" />
-            <span className="hidden sm:inline">{isMarked ? 'Marked' : 'Mark Review'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleClearResponse}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleGoTo(safeIndex - 1)}
-            disabled={safeIndex === 0}
-            className="inline-flex items-center gap-1 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 disabled:opacity-40"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Prev
-          </button>
-
-          {safeIndex < questions.length - 1 ? (
-            <button
-              type="button"
-              onClick={() => handleGoTo(safeIndex + 1)}
-              className="inline-flex items-center gap-1 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
-            >
-              Next
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleFinalSubmit}
-              className="inline-flex items-center gap-1 px-4 sm:px-5 py-2 text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
-            >
-              Finish Test
-            </button>
-          )}
-        </div>
-      </footer>
+      </main>
     </div>
   );
 }

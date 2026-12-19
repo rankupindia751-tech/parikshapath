@@ -1,228 +1,221 @@
 import React, { useMemo } from 'react';
-import {
-  ArrowRight,
-  Clock,
-  FileCheck2,
-  ShieldCheck,
-  Sparkles,
-  BookOpen,
-} from 'lucide-react';
-import { SSC_EXAMS } from '../../data/examsData';
+import { ArrowRight, CheckCircle2, Clock, Award, ShieldCheck, Layers } from 'lucide-react';
 
-const HERO_BANNER_URL =
+export const HERO_BANNER_IMAGE =
   'https://res.cloudinary.com/mqre1o3i/image/upload/v1797618054/Pariksha_Path_SSC_Success_Banner.png';
 
-function isHeroBanner(url) {
-  return typeof url === 'string' && url.includes('Pariksha_Path_SSC_Success_Banner');
-}
+const KEY_TESTS = 'pariksha_path_admin_tests';
+const KEY_THUMBS = 'pariksha_path_exam_thumbnails';
 
-function readSavedThumbnails() {
-  try {
-    const raw = JSON.parse(localStorage.getItem('pariksha_path_exam_thumbnails') || '{}');
-    if (!raw || typeof raw !== 'object') return {};
-    const cleaned = {};
-    Object.keys(raw).forEach((key) => {
-      if (!isHeroBanner(raw[key])) {
-        cleaned[key] = raw[key];
-      }
-    });
-    return cleaned;
-  } catch {
-    return {};
-  }
-}
+const SSC_EXAMS = [
+  { id: 'cgl', name: 'SSC CGL', shortName: 'CGL', subtitle: 'Combined Graduate Level Tier-I & II CBT Mocks' },
+  { id: 'chsl', name: 'SSC CHSL', shortName: 'CHSL', subtitle: 'Tier-I & Tier-II CBT mock tests on latest TCS pattern' },
+  { id: 'mts', name: 'SSC MTS', shortName: 'MTS', subtitle: 'Session-I & Session-II bilingual CBT mock tests' },
+  { id: 'gd', name: 'SSC GD Constable', shortName: 'GD', subtitle: 'CAPFs, SSF & Rifleman full-length CBT mocks' },
+  { id: 'cpo', name: 'SSC CPO', shortName: 'CPO', subtitle: 'Delhi Police & CAPF SI CBT mock test series' },
+  { id: 'je', name: 'SSC JE', shortName: 'JE', subtitle: 'Civil, Electrical & Mechanical CBT mock tests' },
+  { id: 'steno', name: 'SSC Stenographer', shortName: 'Steno', subtitle: 'Grade C & D Reasoning, GK & English CBT mocks' },
+  { id: 'selection-post', name: 'Selection Post', shortName: 'Selection Post', subtitle: 'Matric, 10+2 & Graduate level CBT mock tests' },
+  { id: 'jht', name: 'SSC JHT', shortName: 'JHT', subtitle: 'Junior Hindi Translator CBT practice mock tests' },
+];
 
-function readAdminTests() {
+function getAdminTests() {
   try {
-    const raw = JSON.parse(localStorage.getItem('pariksha_path_admin_tests') || '[]');
-    return Array.isArray(raw) ? raw : [];
+    const raw = localStorage.getItem(KEY_TESTS);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
+function getAdminThumbnails() {
+  try {
+    const raw = localStorage.getItem(KEY_THUMBS);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function HomeSection({
   searchQuery = '',
-  onStartTest,
-  onBrowseTests,
+  onNavigate,
+  onSelectExam,
 }) {
-  const savedThumbs = useMemo(() => readSavedThumbnails(), []);
-  const adminTests = useMemo(() => readAdminTests(), []);
+  const adminTests = useMemo(() => getAdminTests(), []);
+  const adminThumbs = useMemo(() => getAdminThumbnails(), []);
 
-  const exams = Array.isArray(SSC_EXAMS) ? SSC_EXAMS : [];
   const filteredExams = useMemo(() => {
-    const q = String(searchQuery || '').trim().toLowerCase();
-    if (!q) return exams;
-    return exams.filter((exam) =>
-      `${exam?.name || ''} ${exam?.fullName || ''} ${exam?.description || ''}`
-        .toLowerCase()
-        .includes(q)
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return SSC_EXAMS;
+    return SSC_EXAMS.filter(
+      (exam) =>
+        exam.name.toLowerCase().includes(q) ||
+        exam.shortName.toLowerCase().includes(q) ||
+        exam.id.toLowerCase().includes(q)
     );
-  }, [exams, searchQuery]);
+  }, [searchQuery]);
 
-  const getExamTestCount = (exam) =>
-    adminTests.filter(
-      (t) => String(t?.examId || '').toLowerCase() === String(exam?.id || '').toLowerCase()
-    ).length;
+  const handleCategoryClick = (exam) => {
+    if (typeof onSelectExam === 'function') {
+      onSelectExam(exam);
+    }
+  };
 
   return (
-    <div className="space-y-12 pb-12">
-      <section className="bg-slate-950 text-white border-b-4 border-indigo-600">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 bg-indigo-600/20 border border-indigo-400/40 text-indigo-200 px-3 py-1 text-[11px] font-black uppercase tracking-widest">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Bilingual CBT Test Series • 2026–2027
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.1]">
-              Crack SSC Exams With{' '}
-              <span className="text-amber-400">Real CBT Mocks</span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl">
-              Full-length computer-based mock tests for SSC CGL, CHSL, MTS, GD,
-              CPO &amp; JE with negative marking, instant scorecards, and Hindi–English
-              solutions.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => onStartTest?.(exams[0] || null)}
-                className="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs sm:text-sm uppercase tracking-wider px-6 py-3.5 cursor-pointer transition-colors"
-              >
-                Start Free Mock Test
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onBrowseTests?.()}
-                className="inline-flex items-center gap-2 border-2 border-white/80 hover:bg-white hover:text-slate-950 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider px-5 py-3.5 cursor-pointer transition-colors"
-              >
-                Explore All Exams
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-800">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="text-xs font-bold text-slate-200">
-                  TCS CBT Timer
-                </span>
+    <div className="w-full">
+      {/* Hero Banner */}
+      <section className="bg-[#0F172A] text-white border-b border-slate-800">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-8 sm:py-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#1D4ED8]/25 border border-blue-400/30 text-[#F59E0B] text-[11px] font-extrabold uppercase tracking-wider rounded-none">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>CBT Test Series • 2026–2027</span>
               </div>
-              <div className="flex items-center gap-2">
-                <FileCheck2 className="w-4 h-4 text-indigo-400 shrink-0" />
-                <span className="text-xs font-bold text-slate-200">
-                  Detailed Solutions
-                </span>
+
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.1]">
+                Crack SSC Exams With{' '}
+                <span className="text-[#F59E0B]">Real CBT Mocks</span>
+              </h1>
+
+              <p className="text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
+                Full-length computer-based mock tests for SSC CGL, CHSL, MTS, GD, CPO &amp; JE with
+                negative marking, live countdown timer, and instant scorecards.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate && onNavigate('tests')}
+                  className="inline-flex items-center gap-2 px-5 py-3 bg-[#F59E0B] hover:bg-amber-400 text-[#0F172A] text-xs font-black uppercase tracking-wider rounded-none transition"
+                >
+                  <span>Start Free Mock Test</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate && onNavigate('pricing')}
+                  className="inline-flex items-center gap-2 px-5 py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] border border-blue-400/30 text-white text-xs font-extrabold uppercase tracking-wider rounded-none transition"
+                >
+                  <span>Explore All Plans</span>
+                </button>
               </div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="text-xs font-bold text-slate-200">
-                  Latest Pattern
-                </span>
+
+              <div className="grid grid-cols-3 gap-3 pt-3 max-w-lg text-[11px] sm:text-xs font-semibold text-slate-300">
+                <div className="flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                  <span>TCS CBT Timer</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Detailed Solutions</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-blue-400 shrink-0" />
+                  <span>Instant Rank</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="lg:col-span-6">
-            <div className="border-2 border-slate-700 bg-slate-900 overflow-hidden aspect-video w-full">
-              <img
-                src={HERO_BANNER_URL}
-                alt="Pariksha Path SSC Success Banner"
-                className="w-full h-full object-cover"
-                loading="eager"
-              />
+            {/* Right Banner Image */}
+            <div className="lg:col-span-5">
+              <div className="bg-[#1E293B] border border-slate-700 overflow-hidden rounded-none shadow-xl">
+                <img
+                  src={HERO_BANNER_IMAGE}
+                  alt="Pariksha Path SSC Success Banner"
+                  className="w-full aspect-video object-cover block"
+                  loading="eager"
+                />
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-slate-900 pb-3">
+      {/* SSC Exam Categories Grid */}
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 py-8 sm:py-10">
+        <div className="flex flex-wrap items-end justify-between gap-2 mb-5">
           <div>
-            <p className="text-[11px] font-black uppercase tracking-widest text-indigo-600">
+            <div className="text-[11px] font-extrabold uppercase tracking-widest text-[#1D4ED8]">
               Choose Your Target
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
               SSC Exam Categories
             </h2>
           </div>
-          <p className="text-xs font-bold text-slate-500">
-            Showing {filteredExams.length} of {exams.length} categories
-          </p>
+          <span className="text-xs font-bold text-slate-500">
+            Showing {filteredExams.length} categories
+          </span>
         </div>
 
-        {filteredExams.length === 0 ? (
-          <div className="bg-white border-2 border-slate-200 p-10 text-center">
-            <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-            <p className="text-sm font-bold text-slate-700">
-              &ldquo;{searchQuery}&rdquo; ke liye koi exam category nahi mili.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredExams.map((exam) => {
-              const rawThumb = savedThumbs[exam.id] || exam.thumbnail || '';
-              const thumbSrc = isHeroBanner(rawThumb) ? '' : rawThumb;
-              const testCount = getExamTestCount(exam);
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          {filteredExams.map((exam) => {
+            const thumb = adminThumbs[exam.id] || null;
+            const testCount = adminTests.filter(
+              (t) => (t.examId || '').toLowerCase() === exam.id
+            ).length;
 
-              return (
-                <article
-                  key={exam.id}
-                  onClick={() => onStartTest?.(exam)}
-                  className="bg-white border-2 border-slate-900 flex flex-col justify-between cursor-pointer group hover:border-indigo-600 transition-colors"
-                >
-                  <div className="aspect-video w-full bg-slate-900 border-b-2 border-slate-900 overflow-hidden flex items-center justify-center">
-                    {thumbSrc ? (
-                      <img
-                        src={thumbSrc}
-                        alt={exam.name}
-                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200"
-                      />
-                    ) : (
-                      <div className="text-center px-4">
-                        <span className="block text-xl font-black tracking-tight text-white">
-                          {exam.name}
-                        </span>
-                        <span className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mt-1">
-                          Upload thumbnail in Admin
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-black uppercase tracking-widest bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5">
-                          CBT Series
-                        </span>
-                        <span className="text-xs font-extrabold text-slate-500">
-                          {testCount} Tests
-                        </span>
-                      </div>
-                      <h3 className="text-lg font-black text-slate-900 mt-2">
-                        {exam.name}
-                      </h3>
-                      <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                        {exam.description || exam.fullName}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-200">
-                      <span className="text-xs font-black uppercase tracking-wider text-indigo-600 group-hover:underline">
-                        View Mock Tests
+            return (
+              <button
+                key={exam.id}
+                type="button"
+                onClick={() => handleCategoryClick(exam)}
+                className="group text-left bg-white border border-slate-200 hover:border-[#1D4ED8] shadow-sm hover:shadow-md transition flex flex-col overflow-hidden rounded-none focus:outline-none"
+              >
+                {/* 16:9 Thumbnail from Admin Panel */}
+                <div className="relative w-full aspect-video bg-[#0F172A] overflow-hidden border-b border-slate-200">
+                  {thumb ? (
+                    <img
+                      src={thumb}
+                      alt={exam.name}
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-300"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-br from-[#0F172A] to-[#1D4ED8]">
+                      <span className="px-2.5 py-0.5 bg-[#F59E0B] text-[#0F172A] text-[10px] font-black uppercase tracking-wider mb-2">
+                        CBT Series
                       </span>
-                      <ArrowRight className="w-4 h-4 text-indigo-600" />
+                      <span className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                        {exam.name}
+                      </span>
+                      <span className="text-xs font-semibold text-blue-100 mt-1">
+                        Mock Test Series
+                      </span>
                     </div>
+                  )}
+                </div>
+
+                {/* Card Info */}
+                <div className="p-4 flex-1 flex flex-col justify-between w-full">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] mb-1">
+                      <span>CBT Series</span>
+                      <span className="inline-flex items-center gap-1 text-slate-600">
+                        <Layers className="w-3.5 h-3.5" />
+                        {testCount} {testCount === 1 ? 'Test' : 'Tests'}
+                      </span>
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 group-hover:text-[#1D4ED8] transition">
+                      {exam.name}
+                    </h3>
+                    <p className="text-xs text-slate-600 mt-1 line-clamp-2">{exam.subtitle}</p>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-[#0F172A] group-hover:text-[#1D4ED8]">
+                    <span>View Mock Tests</span>
+                    <ArrowRight className="w-4 h-4 transition group-hover:translate-x-0.5" />
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </section>
     </div>
   );
