@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, User, ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+} from 'firebase/auth';
+import { auth, googleProvider } from '../../firebase';
+import { saveUserProfileToCloud } from '../../services/parikshaSync';
 
 const LOGO_URL =
   'https://res.cloudinary.com/mqre1o3i/image/upload/v1797616012/Pariksha_Path_Academic_Emblem.png';
@@ -27,44 +35,97 @@ function GoogleIcon() {
   );
 }
 
+function getAuthErrorMessage(err) {
+  const code = err?.code || '';
+  if (code === 'auth/email-already-in-use') return 'Yeh email pehle se registered hai. Login try karein.';
+  if (code === 'auth/invalid-email') return 'Valid email address daalein.';
+  if (code === 'auth/weak-password') return 'Password kam se kam 6 characters ka hona chahiye.';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return 'Email ya password galat hai.';
+  }
+  if (code === 'auth/popup-blocked') return 'Browser ne Google popup block kiya hai. Popup allow karein.';
+  if (code === 'auth/popup-closed-by-user') return 'Google login cancel kar diya gaya.';
+  if (code === 'auth/unauthorized-domain') {
+    return 'Domain Firebase Authorized Domains mein add nahi hai.';
+  }
+  return err?.message || 'Authentication mein error aaya. Dobara try karein.';
+}
+
 export default function AuthModal({ onClose, onSuccess }) {
   const [mode, setMode] = useState('login'); // 'login' | 'signup'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!email.trim()) return;
+  const buildAndPersistUser = async (fbUser, fallbackName = '', isGoogle = false) => {
+    const cleanName =
+      fallbackName?.trim() ||
+      fbUser.displayName ||
+      fbUser.email?.split('@')[0] ||
+      'Student';
 
     const userData = {
-      name:
-        mode === 'signup' && name.trim()
-          ? name.trim()
-          : email.split('@')[0] || 'Student',
-      email: email.trim(),
-      isGoogle: false,
-      joinedAt: new Date().toISOString(),
+      uid: fbUser.uid,
+      name: cleanName,
+      email: fbUser.email || email.trim(),
+      photoURL: fbUser.photoURL || '',
+      isGoogle,
+      joinedAt: fbUser.metadata?.creationTime || new Date().toISOString(),
     };
+
+    try {
+      await saveUserProfileToCloud(userData);
+    } catch {
+      // Firestore rules block karein toh bhi auth session chalega
+    }
 
     if (typeof onSuccess === 'function') onSuccess(userData);
   };
 
-  const handleGoogleLogin = () => {
-    const userData = {
-      name: 'Google User',
-      email: 'student@parikshapath.in',
-      isGoogle: true,
-      joinedAt: new Date().toISOString(),
-    };
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!email.trim() || !password) return;
 
-    if (typeof onSuccess === 'function') onSuccess(userData);
+    setErrorMsg('');
+    setLoading(true);
+
+    try {
+      if (mode === 'signup') {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cleanName = name.trim() || email.trim().split('@')[0] || 'Student';
+        await updateProfile(cred.user, { displayName: cleanName });
+        await buildAndPersistUser(cred.user, cleanName, false);
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        await buildAndPersistUser(cred.user, '', false);
+      }
+    } catch (err) {
+      setErrorMsg(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setErrorMsg('');
+    setLoading(true);
+
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await buildAndPersistUser(cred.user, '', true);
+    } catch (err) {
+      setErrorMsg(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div
       className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-4"
-      onClick={() => onClose && onClose()}
+      onClick={() => !loading && onClose && onClose()}
     >
       <div
         className="bg-white border-2 border-slate-900 w-full max-w-md shadow-2xl rounded-none overflow-hidden"
@@ -80,8 +141,9 @@ export default function AuthModal({ onClose, onSuccess }) {
           </div>
           <button
             type="button"
+            disabled={loading}
             onClick={() => onClose && onClose()}
-            className="text-slate-300 hover:text-white p-1"
+            className="text-slate-300 hover:text-white p-1 disabled:opacity-50"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -107,7 +169,11 @@ export default function AuthModal({ onClose, onSuccess }) {
           <div className="grid grid-cols-2 border border-slate-300 mb-5">
             <button
               type="button"
-              onClick={() => setMode('login')}
+              disabled={loading}
+              onClick={() => {
+                setErrorMsg('');
+                setMode('login');
+              }}
               className={`py-2 text-xs font-black uppercase tracking-wider transition ${
                 mode === 'login'
                   ? 'bg-[#0F172A] text-white'
@@ -118,7 +184,11 @@ export default function AuthModal({ onClose, onSuccess }) {
             </button>
             <button
               type="button"
-              onClick={() => setMode('signup')}
+              disabled={loading}
+              onClick={() => {
+                setErrorMsg('');
+                setMode('signup');
+              }}
               className={`py-2 text-xs font-black uppercase tracking-wider transition ${
                 mode === 'signup'
                   ? 'bg-[#0F172A] text-white'
@@ -128,6 +198,12 @@ export default function AuthModal({ onClose, onSuccess }) {
               Sign Up
             </button>
           </div>
+
+          {errorMsg && (
+            <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-300 text-red-700 text-xs font-semibold">
+              {errorMsg}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === 'signup' && (
@@ -175,6 +251,7 @@ export default function AuthModal({ onClose, onSuccess }) {
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -185,9 +262,16 @@ export default function AuthModal({ onClose, onSuccess }) {
 
             <button
               type="submit"
-              className="w-full py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 rounded-none transition"
+              disabled={loading}
+              className="w-full py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-xs font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 rounded-none transition"
             >
-              <span>{mode === 'login' ? 'Login Now' : 'Create Account'}</span>
+              <span>
+                {loading
+                  ? 'Please wait...'
+                  : mode === 'login'
+                    ? 'Login Now'
+                    : 'Create Account'}
+              </span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -200,11 +284,12 @@ export default function AuthModal({ onClose, onSuccess }) {
 
           <button
             type="button"
+            disabled={loading}
             onClick={handleGoogleLogin}
-            className="w-full py-2.5 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-800 text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-2.5 rounded-none transition"
+            className="w-full py-2.5 bg-white hover:bg-slate-50 disabled:opacity-60 border-2 border-slate-300 text-slate-800 text-xs font-extrabold uppercase tracking-wider inline-flex items-center justify-center gap-2.5 rounded-none transition"
           >
             <GoogleIcon />
-            <span>Continue with Google</span>
+            <span>{loading ? 'Connecting...' : 'Continue with Google'}</span>
           </button>
         </div>
       </div>
