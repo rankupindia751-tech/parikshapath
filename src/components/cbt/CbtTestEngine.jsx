@@ -12,54 +12,153 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
-// Fallback demo questions (agar kisi test mein questions khali hon)
-const FALLBACK_QUESTIONS = [
-  {
-    id: 'fallback-1',
-    subject: 'General Intelligence',
-    question: 'Choose the odd one out from the given alternatives.',
-    questionHi: 'दिए गए विकल्पों में से विषम शब्द चुनिए।',
-    options: ['Apple', 'Mango', 'Banana', 'Potato'],
-    correctIndex: 3,
-    solution: 'Potato is a vegetable, while the others are fruits.',
-  },
-];
+// Kisi bhi format (array, object, string) se valid questions nikalta hai
+function extractArrayFromValue(val) {
+  if (!val) return [];
+  if (typeof val === 'string') {
+    try {
+      return extractArrayFromValue(JSON.parse(val));
+    } catch {
+      return [];
+    }
+  }
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'object') {
+    const nested =
+      val.questionsBank ||
+      val.questions ||
+      val.questionBank ||
+      val.mcqs ||
+      val.items ||
+      val.data;
+    if (Array.isArray(nested) && nested.length > 0) return nested;
+  }
+  return [];
+}
 
-// Har question ko safe format mein convert karta hai taaki kabhi crash na ho
-function normalizeQuestions(test) {
-  const rawList =
-    (Array.isArray(test?.questionsBank) && test.questionsBank.length > 0 && test.questionsBank) ||
-    (Array.isArray(test?.questions) && test.questions.length > 0 && test.questions) ||
-    [];
+// LocalStorage se saare possible uploaded tests scan karta hai
+function findQuestionsInLocalStorage(targetTest) {
+  try {
+    const targetId = String(targetTest?.id ?? targetTest?._id ?? targetTest?.testId ?? '');
+    const targetTitle = String(targetTest?.title ?? targetTest?.name ?? '').toLowerCase().trim();
+    const keys = Object.keys(localStorage);
 
-  if (rawList.length === 0) return [];
+    let fallbackFound = null;
 
+    for (const key of keys) {
+      const lowerKey = key.toLowerCase();
+      if (
+        !lowerKey.includes('pariksha') &&
+        !lowerKey.includes('test') &&
+        !lowerKey.includes('mcq') &&
+        !lowerKey.includes('question') &&
+        !lowerKey.includes('exam') &&
+        !lowerKey.includes('admin')
+      ) {
+        continue;
+      }
+
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+
+      // Case 1: Array of tests (e.g. [{ id, title, questionsBank: [...] }, ...])
+      if (Array.isArray(parsed)) {
+        // Agar seedha questions ka array ho
+        const looksLikeQuestion = parsed[0] && (parsed[0].question || parsed[0].q || parsed[0].options || parsed[0].text);
+        if (looksLikeQuestion) {
+          return {
+            title: targetTest?.title || targetTest?.name || 'Mock Test',
+            questions: parsed,
+          };
+        }
+
+        // Tests ke array mein se match dhoondo
+        for (const t of parsed) {
+          if (!t || typeof t !== 'object') continue;
+          const qList = extractArrayFromValue(t);
+          if (qList.length === 0) continue;
+
+          const tId = String(t.id ?? t._id ?? t.testId ?? '');
+          const tTitle = String(t.title ?? t.name ?? '').toLowerCase().trim();
+
+          if ((targetId && tId === targetId) || (targetTitle && tTitle === targetTitle)) {
+            return { title: t.title || t.name || 'Mock Test', questions: qList };
+          }
+          if (!fallbackFound) {
+            fallbackFound = { title: t.title || t.name || 'Mock Test', questions: qList };
+          }
+        }
+      }
+
+      // Case 2: Object map (e.g. { "cgl-1": [...] } or { tests: [...] })
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if (Array.isArray(parsed.tests)) {
+          for (const t of parsed.tests) {
+            const qList = extractArrayFromValue(t);
+            if (qList.length > 0 && !fallbackFound) {
+              fallbackFound = { title: t.title || t.name || 'Mock Test', questions: qList };
+            }
+          }
+        } else {
+          for (const [subKey, subVal] of Object.entries(parsed)) {
+            const qList = extractArrayFromValue(subVal);
+            if (qList.length === 0) continue;
+            if (targetId && subKey === targetId) {
+              return { title: targetTest?.title || subVal?.title || 'Mock Test', questions: qList };
+            }
+            if (!fallbackFound) {
+              fallbackFound = { title: targetTest?.title || subVal?.title || 'Mock Test', questions: qList };
+            }
+          }
+        }
+      }
+    }
+
+    return fallbackFound;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeQuestionList(rawList, testMeta) {
   return rawList.map((item, idx) => {
-    const rawOptions = Array.isArray(item?.options) && item.options.length > 0
-      ? item.options
-      : [
-          item?.optionA ?? item?.a ?? 'Option A',
-          item?.optionB ?? item?.b ?? 'Option B',
-          item?.optionC ?? item?.c ?? 'Option C',
-          item?.optionD ?? item?.d ?? 'Option D',
-        ];
+    const rawOptions =
+      Array.isArray(item?.options) && item.options.length > 0
+        ? item.options
+        : [
+            item?.optionA ?? item?.optA ?? item?.a ?? item?.A ?? 'Option A',
+            item?.optionB ?? item?.optB ?? item?.b ?? item?.B ?? 'Option B',
+            item?.optionC ?? item?.optC ?? item?.c ?? item?.C ?? 'Option C',
+            item?.optionD ?? item?.optD ?? item?.d ?? item?.D ?? 'Option D',
+          ];
 
-    const parsedCorrect =
-      typeof item?.correctIndex === 'number'
-        ? item.correctIndex
-        : typeof item?.answerIndex === 'number'
-          ? item.answerIndex
-          : typeof item?.correct === 'number'
-            ? item.correct
-            : 0;
+    let parsedCorrect = 0;
+    const rawAns = item?.correctIndex ?? item?.answerIndex ?? item?.correct ?? item?.answer ?? item?.ans;
+    if (typeof rawAns === 'number') {
+      parsedCorrect = rawAns;
+    } else if (typeof rawAns === 'string') {
+      const upper = rawAns.trim().toUpperCase();
+      if (['A', 'B', 'C', 'D'].includes(upper)) {
+        parsedCorrect = ['A', 'B', 'C', 'D'].indexOf(upper);
+      } else if (!Number.isNaN(Number(upper))) {
+        parsedCorrect = Number(upper);
+      }
+    }
 
     return {
       id: item?.id ?? `q-${idx + 1}`,
-      subject: item?.subject || item?.section || test?.subject || test?.examName || 'General',
-      question: item?.question || item?.q || item?.text || `Question ${idx + 1}`,
-      questionHi: item?.questionHi || item?.q_hi || item?.hindi || '',
+      subject: item?.subject || item?.section || testMeta?.subject || testMeta?.examName || 'General',
+      question: item?.question || item?.q || item?.text || item?.questionEn || `Question ${idx + 1}`,
+      questionHi: item?.questionHi || item?.q_hi || item?.hindi || item?.question_hi || '',
       options: rawOptions.map((opt) => (typeof opt === 'string' ? opt : String(opt ?? ''))),
-      correctIndex: Math.min(Math.max(parsedCorrect, 0), rawOptions.length - 1),
+      correctIndex: Math.min(Math.max(parsedCorrect, 0), Math.max(rawOptions.length - 1, 0)),
       solution: item?.solution || item?.explanation || '',
     };
   });
@@ -72,13 +171,45 @@ function formatTime(totalSeconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
-  const questions = useMemo(() => {
-    const normalized = normalizeQuestions(test);
-    return normalized.length > 0 ? normalized : [];
-  }, [test]);
+export default function CbtTestEngine(props) {
+  // Parent alag-alag prop names bhej sakta hai (test, activeTest, selectedTest, mockTest)
+  const incomingTest = props.test || props.activeTest || props.selectedTest || props.mockTest || {};
+  const onExit = props.onExit || props.onBack || props.onClose;
+  const onSubmit = props.onSubmit;
+  const onComplete = props.onComplete;
 
-  const durationMinutes = Number(test?.duration || test?.durationMinutes || 60);
+  const { title: resolvedTitle, questions } = useMemo(() => {
+    // 1. Pehle direct prop se questions nikaalo
+    const directList =
+      extractArrayFromValue(incomingTest?.questionsBank) .length > 0
+        ? extractArrayFromValue(incomingTest?.questionsBank)
+        : extractArrayFromValue(incomingTest?.questions).length > 0
+          ? extractArrayFromValue(incomingTest?.questions)
+          : extractArrayFromValue(props.questions);
+
+    if (directList.length > 0) {
+      return {
+        title: incomingTest?.title || incomingTest?.name || 'Mock Test',
+        questions: normalizeQuestionList(directList, incomingTest),
+      };
+    }
+
+    // 2. Agar prop khali ho, to localStorage se auto-scan karke dhoondo
+    const scanned = findQuestionsInLocalStorage(incomingTest);
+    if (scanned && scanned.questions.length > 0) {
+      return {
+        title: incomingTest?.title || incomingTest?.name || scanned.title || 'Mock Test',
+        questions: normalizeQuestionList(scanned.questions, incomingTest),
+      };
+    }
+
+    return {
+      title: incomingTest?.title || incomingTest?.name || 'Untitled',
+      questions: [],
+    };
+  }, [incomingTest, props.questions]);
+
+  const durationMinutes = Number(incomingTest?.duration || incomingTest?.durationMinutes || 60);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [marked, setMarked] = useState({});
@@ -88,7 +219,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
   const [showPalette, setShowPalette] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  // Test change hone par state reset
   useEffect(() => {
     setCurrentIndex(0);
     setAnswers({});
@@ -96,9 +226,8 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
     setVisited({ 0: true });
     setTimeLeft(durationMinutes * 60);
     setSubmitted(false);
-  }, [test?.id, durationMinutes]);
+  }, [incomingTest?.id, durationMinutes]);
 
-  // Countdown timer
   useEffect(() => {
     if (submitted || questions.length === 0) return;
     if (timeLeft <= 0) {
@@ -124,10 +253,7 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
 
   const handleSelectOption = (optIdx) => {
     if (!currentQuestion) return;
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: optIdx,
-    }));
+    setAnswers((prev) => ({ ...prev, [currentQuestion.id]: optIdx }));
   };
 
   const handleClearResponse = () => {
@@ -141,10 +267,7 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
 
   const handleToggleMark = () => {
     if (!currentQuestion) return;
-    setMarked((prev) => ({
-      ...prev,
-      [currentQuestion.id]: !prev[currentQuestion.id],
-    }));
+    setMarked((prev) => ({ ...prev, [currentQuestion.id]: !prev[currentQuestion.id] }));
   };
 
   const calculateResult = () => {
@@ -154,24 +277,20 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
 
     questions.forEach((q) => {
       const chosen = answers[q.id];
-      if (chosen === undefined) {
-        skipped += 1;
-      } else if (chosen === q.correctIndex) {
-        correct += 1;
-      } else {
-        wrong += 1;
-      }
+      if (chosen === undefined) skipped += 1;
+      else if (chosen === q.correctIndex) correct += 1;
+      else wrong += 1;
     });
 
-    const marksPerQ = Number(test?.marksPerQuestion || 2);
-    const negativeMarks = Number(test?.negativeMarks ?? 0.5);
+    const marksPerQ = Number(incomingTest?.marksPerQuestion || 2);
+    const negativeMarks = Number(incomingTest?.negativeMarks ?? 0.5);
     const score = Number((correct * marksPerQ - wrong * negativeMarks).toFixed(2));
     const totalMarks = questions.length * marksPerQ;
     const accuracy = correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 100) : 0;
 
     return {
-      testId: test?.id,
-      testTitle: test?.title || test?.name || 'Mock Test',
+      testId: incomingTest?.id,
+      testTitle: resolvedTitle,
       totalQuestions: questions.length,
       correct,
       wrong,
@@ -193,7 +312,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
     if (typeof onComplete === 'function') onComplete(result);
   };
 
-  // ✅ Empty questions guard (White screen crash se bachane ke liye)
   if (!currentQuestion || questions.length === 0) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -205,7 +323,7 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
             Is Mock Test mein Questions nahi mile
           </h2>
           <p className="text-sm text-slate-600 mt-2">
-            Admin panel se is test ({test?.title || test?.name || 'Untitled'}) mein valid questions upload karke dobara try karein.
+            Admin panel se is browser mein <strong>{resolvedTitle}</strong> ke questions upload karke dobara try karein.
           </p>
           <button
             type="button"
@@ -219,7 +337,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
     );
   }
 
-  // Result view (agar parent component alag result screen nahi dikhata)
   if (submitted) {
     const res = calculateResult();
     return (
@@ -253,7 +370,7 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6">
             <button
               type="button"
               onClick={() => onExit && onExit()}
@@ -274,14 +391,11 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col">
-      {/* Top Bar */}
       <header className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div className="min-w-0">
-          <h1 className="text-sm sm:text-base font-bold truncate">
-            {test?.title || test?.name || 'Pariksha Path CBT Mock Test'}
-          </h1>
+          <h1 className="text-sm sm:text-base font-bold truncate">{resolvedTitle}</h1>
           <p className="text-xs text-slate-300 truncate">
-            {currentQuestion?.subject || test?.subject || 'General'} • Q {safeIndex + 1} / {questions.length}
+            {currentQuestion.subject} • Q {safeIndex + 1} / {questions.length}
           </p>
         </div>
 
@@ -303,7 +417,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
             type="button"
             onClick={() => setShowPalette((prev) => !prev)}
             className="lg:hidden p-1.5 border border-slate-600 hover:bg-slate-800"
-            aria-label="Toggle question palette"
           >
             {showPalette ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -318,14 +431,12 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
         </div>
       </header>
 
-      {/* Main Content */}
       <div className="flex-1 flex relative">
-        {/* Question Area */}
         <main className="flex-1 p-4 sm:p-6 flex flex-col max-w-4xl mx-auto w-full">
           <div className="bg-white border border-slate-200 p-4 sm:p-6 shadow-sm flex-1 flex flex-col">
             <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
               <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 bg-indigo-50 text-indigo-700 border border-indigo-200">
-                {currentQuestion?.subject || 'General'}
+                {currentQuestion.subject}
               </span>
               <span className="text-xs text-slate-500 font-medium">
                 Question {safeIndex + 1} of {questions.length}
@@ -338,7 +449,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
                 : currentQuestion.question}
             </div>
 
-            {/* Options */}
             <div className="mt-6 space-y-3">
               {currentQuestion.options.map((opt, idx) => {
                 const isSelected = selectedOption === idx;
@@ -369,7 +479,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
               })}
             </div>
 
-            {/* Bottom Controls */}
             <div className="mt-auto pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -429,7 +538,6 @@ export default function CbtTestEngine({ test, onExit, onSubmit, onComplete }) {
           </div>
         </main>
 
-        {/* Question Palette Sidebar */}
         <aside
           className={`${
             showPalette ? 'fixed inset-y-0 right-0 z-40 flex' : 'hidden'
