@@ -6,20 +6,30 @@ import {
   deleteDoc,
   updateDoc,
   query,
-  orderBy,
   where,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 
+const toTime = (val) => {
+  if (!val) return 0;
+  if (typeof val?.toMillis === 'function') return val.toMillis();
+  const t = Date.parse(String(val));
+  return Number.isNaN(t) ? 0 : t;
+};
+
 export function subscribeTests(callback) {
-  const q = query(collection(db, 'tests'), orderBy('createdAt', 'desc'));
   return onSnapshot(
-    q,
+    collection(db, 'tests'),
     (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => toTime(b.createdAt || b.updatedAt) - toTime(a.createdAt || a.updatedAt));
       callback(list);
     },
-    () => callback([])
+    (err) => {
+      console.error('subscribeTests error:', err);
+      callback([]);
+    }
   );
 }
 
@@ -29,24 +39,32 @@ export function subscribeThumbnails(callback) {
     (snap) => {
       const map = {};
       snap.docs.forEach((d) => {
-        const data = d.data();
-        if (data?.url) map[d.id] = data.url;
+        const data = d.data() || {};
+        const img = data.src || data.url || '';
+        if (img) map[d.id] = img;
       });
       callback(map);
     },
-    () => callback({})
+    (err) => {
+      console.error('subscribeThumbnails error:', err);
+      callback({});
+    }
   );
 }
 
 export function subscribePayments(callback) {
-  const q = query(collection(db, 'payments'), orderBy('createdAt', 'desc'));
   return onSnapshot(
-    q,
+    collection(db, 'payments'),
     (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => toTime(b.createdAt || b.updatedAt) - toTime(a.createdAt || a.updatedAt));
       callback(list);
     },
-    () => callback([])
+    (err) => {
+      console.error('subscribePayments error:', err);
+      callback([]);
+    }
   );
 }
 
