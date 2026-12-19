@@ -10,6 +10,7 @@ import PricingPage from './pages/PricingPage';
 import ResultsPage from './pages/ResultsPage';
 import CbtTestEngine from './components/cbt/CbtTestEngine';
 import AuthModal from './components/auth/AuthModal';
+import ProfileModal from './components/auth/ProfileModal';
 import { auth, db, initAnalytics } from './firebase';
 import {
   subscribeTests,
@@ -26,6 +27,7 @@ export default function App() {
   const [activeTest, setActiveTest] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const [user, setUser] = useState(null);
   const [results, setResults] = useState([]);
@@ -40,10 +42,11 @@ export default function App() {
     const unsubThumbs = subscribeThumbnails(setThumbnails);
     const unsubPayments = subscribePayments(setPayments);
 
-    const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
+    const unsubAuth = onAuthStateChanged(auth, (fbUser) => {
       if (!fbUser) {
         setUser(null);
         setResults([]);
+        setProfileOpen(false);
         return;
       }
 
@@ -52,14 +55,22 @@ export default function App() {
         name: fbUser.displayName || fbUser.email?.split('@')[0] || 'Student',
         email: fbUser.email || '',
         photoURL: fbUser.photoURL || '',
+        isGoogle:
+          fbUser.providerData?.some((p) => p.providerId === 'google.com') ||
+          false,
       };
 
-      try {
-        const snap = await getDoc(doc(db, 'users', fbUser.uid));
-        setUser(snap.exists() ? { ...baseUser, ...snap.data() } : baseUser);
-      } catch {
-        setUser(baseUser);
-      }
+      setUser(baseUser);
+
+      getDoc(doc(db, 'users', fbUser.uid))
+        .then((snap) => {
+          if (snap.exists()) {
+            setUser((prev) =>
+              prev?.uid === fbUser.uid ? { ...baseUser, ...snap.data() } : prev
+            );
+          }
+        })
+        .catch(() => {});
     });
 
     return () => {
@@ -80,8 +91,9 @@ export default function App() {
   }, [user]);
 
   const handleNavigate = (page) => {
-    if (page === 'auth' || page === 'login' || page === 'signup') {
-      setAuthOpen(true);
+    if (page === 'auth' || page === 'login' || page === 'signup' || page === 'profile') {
+      if (user) setProfileOpen(true);
+      else setAuthOpen(true);
       return;
     }
     setActiveTest(null);
@@ -120,32 +132,25 @@ export default function App() {
 
     const uid = user?.uid || user?.id;
     if (uid) {
-      try {
-        await saveResultToCloud(uid, entry);
-      } catch {
-        // ignore cloud write error
-      }
+      saveResultToCloud(uid, entry).catch(() => {});
     }
   };
 
-  const handleAuthSuccess = async (userData) => {
+  const handleAuthSuccess = (userData) => {
     setUser(userData);
     setAuthOpen(false);
-    try {
-      await saveUserProfileToCloud(userData);
-    } catch {
-      // ignore profile save error
-    }
+    saveUserProfileToCloud(userData).catch(() => {});
   };
 
   const handleLogout = async () => {
+    setProfileOpen(false);
+    setUser(null);
+    setResults([]);
     try {
       await signOut(auth);
     } catch {
       // ignore signout error
     }
-    setUser(null);
-    setResults([]);
   };
 
   if (activeTest) {
@@ -169,6 +174,7 @@ export default function App() {
         onSearchChange={setSearchQuery}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -220,12 +226,23 @@ export default function App() {
         onNavigate={handleNavigate}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
+        onOpenProfile={() => setProfileOpen(true)}
       />
 
       {authOpen && (
         <AuthModal
           onClose={() => setAuthOpen(false)}
           onSuccess={handleAuthSuccess}
+        />
+      )}
+
+      {profileOpen && user && (
+        <ProfileModal
+          user={user}
+          resultsCount={results.length}
+          onClose={() => setProfileOpen(false)}
+          onLogout={handleLogout}
+          onOpenResults={() => handleNavigate('results')}
         />
       )}
     </div>

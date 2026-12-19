@@ -45,10 +45,20 @@ function getAuthErrorMessage(err) {
   }
   if (code === 'auth/popup-blocked') return 'Browser ne Google popup block kiya hai. Popup allow karein.';
   if (code === 'auth/popup-closed-by-user') return 'Google login cancel kar diya gaya.';
-  if (code === 'auth/unauthorized-domain') {
-    return 'Domain Firebase Authorized Domains mein add nahi hai.';
-  }
+  if (code === 'auth/unauthorized-domain') return 'Domain Firebase Authorized Domains mein add nahi hai.';
+  if (code === 'auth/timeout') return 'Login mein zyada der lag rahi hai. Dobara try karein.';
   return err?.message || 'Authentication mein error aaya. Dobara try karein.';
+}
+
+function withTimeout(promise, ms = 15000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      const err = new Error('Timeout');
+      err.code = 'auth/timeout';
+      setTimeout(() => reject(err), ms);
+    }),
+  ]);
 }
 
 export default function AuthModal({ onClose, onSuccess }) {
@@ -59,7 +69,7 @@ export default function AuthModal({ onClose, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const buildAndPersistUser = async (fbUser, fallbackName = '', isGoogle = false) => {
+  const finishInstant = (fbUser, fallbackName = '', isGoogle = false) => {
     const cleanName =
       fallbackName?.trim() ||
       fbUser.displayName ||
@@ -75,13 +85,11 @@ export default function AuthModal({ onClose, onSuccess }) {
       joinedAt: fbUser.metadata?.creationTime || new Date().toISOString(),
     };
 
-    try {
-      await saveUserProfileToCloud(userData);
-    } catch {
-      // Firestore rules block karein toh bhi auth session chalega
-    }
+    // Background Firestore sync (UI ko block nahi karega)
+    saveUserProfileToCloud(userData).catch(() => {});
 
     if (typeof onSuccess === 'function') onSuccess(userData);
+    if (typeof onClose === 'function') onClose();
   };
 
   const handleSubmit = async (e) => {
@@ -93,13 +101,17 @@ export default function AuthModal({ onClose, onSuccess }) {
 
     try {
       if (mode === 'signup') {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         const cleanName = name.trim() || email.trim().split('@')[0] || 'Student';
-        await updateProfile(cred.user, { displayName: cleanName });
-        await buildAndPersistUser(cred.user, cleanName, false);
+        const cred = await withTimeout(
+          createUserWithEmailAndPassword(auth, email.trim(), password)
+        );
+        updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+        finishInstant(cred.user, cleanName, false);
       } else {
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-        await buildAndPersistUser(cred.user, '', false);
+        const cred = await withTimeout(
+          signInWithEmailAndPassword(auth, email.trim(), password)
+        );
+        finishInstant(cred.user, '', false);
       }
     } catch (err) {
       setErrorMsg(getAuthErrorMessage(err));
@@ -113,8 +125,8 @@ export default function AuthModal({ onClose, onSuccess }) {
     setLoading(true);
 
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      await buildAndPersistUser(cred.user, '', true);
+      const cred = await withTimeout(signInWithPopup(auth, googleProvider), 20000);
+      finishInstant(cred.user, '', true);
     } catch (err) {
       setErrorMsg(getAuthErrorMessage(err));
     } finally {
@@ -131,7 +143,6 @@ export default function AuthModal({ onClose, onSuccess }) {
         className="bg-white border-2 border-slate-900 w-full max-w-md shadow-2xl rounded-none overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="bg-[#0F172A] text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#1D4ED8]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#F59E0B]" />
@@ -150,7 +161,6 @@ export default function AuthModal({ onClose, onSuccess }) {
           </button>
         </div>
 
-        {/* Body */}
         <div className="p-6">
           <div className="flex flex-col items-center text-center mb-5">
             <img
