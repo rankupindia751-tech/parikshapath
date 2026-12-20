@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import Footer from './components/layout/Footer';
@@ -19,6 +19,7 @@ import {
   subscribeUserResults,
   saveResultToCloud,
   saveUserProfileToCloud,
+  submitPaymentUTR,
 } from './services/parikshaSync';
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
   const [tests, setTests] = useState([]);
   const [thumbnails, setThumbnails] = useState({});
   const [payments, setPayments] = useState([]);
+  const [unlockedCategories, setUnlockedCategories] = useState([]);
 
   useEffect(() => {
     initAnalytics();
@@ -46,6 +48,7 @@ export default function App() {
       if (!fbUser) {
         setUser(null);
         setResults([]);
+        setUnlockedCategories([]);
         setProfileOpen(false);
         return;
       }
@@ -65,12 +68,18 @@ export default function App() {
       getDoc(doc(db, 'users', fbUser.uid))
         .then((snap) => {
           if (snap.exists()) {
+            const data = snap.data() || {};
             setUser((prev) =>
-              prev?.uid === fbUser.uid ? { ...baseUser, ...snap.data() } : prev
+              prev?.uid === fbUser.uid ? { ...baseUser, ...data } : prev
             );
+            setUnlockedCategories(
+              Array.isArray(data.unlockedCategories) ? data.unlockedCategories : []
+            );
+          } else {
+            setUnlockedCategories([]);
           }
         })
-        .catch(() => {});
+        .catch(() => setUnlockedCategories([]));
     });
 
     return () => {
@@ -136,6 +145,32 @@ export default function App() {
     }
   };
 
+  const handleSubmitUtr = async (payload) => {
+    const email = (user?.email || payload.userEmail || '').trim();
+    if (!email) {
+      setAuthOpen(true);
+      throw new Error('UTR submit karne ke liye pehle login karein.');
+    }
+
+    const id = `pay-${Date.now()}`;
+    const docPayload = {
+      id,
+      student: payload.student || user?.name || email,
+      userEmail: email,
+      userId: user?.uid || '',
+      categoryId: payload.categoryId || '',
+      categoryName: payload.categoryName || '',
+      amount: payload.amount ?? null,
+      plan: payload.plan || 'Category Pass',
+      utr: String(payload.utr || '').trim(),
+      status: 'Pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    await setDoc(doc(db, 'payments', id), docPayload);
+    return docPayload;
+  };
+
   const handleAuthSuccess = (userData) => {
     setUser(userData);
     setAuthOpen(false);
@@ -146,6 +181,7 @@ export default function App() {
     setProfileOpen(false);
     setUser(null);
     setResults([]);
+    setUnlockedCategories([]);
     try {
       await signOut(auth);
     } catch {
@@ -184,8 +220,12 @@ export default function App() {
             searchQuery={searchQuery}
             onNavigate={handleNavigate}
             onSelectExam={handleSelectExam}
+            onStartTest={handleStartTest}
+            onSubmitUtr={handleSubmitUtr}
+            currentUser={user}
             tests={tests}
             thumbnails={thumbnails}
+            unlockedCategories={unlockedCategories}
           />
         )}
 
@@ -199,6 +239,7 @@ export default function App() {
             onStartTest={handleStartTest}
             tests={tests}
             thumbnails={thumbnails}
+            unlockedCategories={unlockedCategories}
           />
         )}
 

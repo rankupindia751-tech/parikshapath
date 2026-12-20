@@ -23,7 +23,11 @@ export function subscribeTests(callback) {
     (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => toTime(b.createdAt || b.updatedAt) - toTime(a.createdAt || a.updatedAt));
+        .sort(
+          (a, b) =>
+            toTime(b.createdAt || b.updatedAt) -
+            toTime(a.createdAt || a.updatedAt)
+        );
       callback(list);
     },
     (err) => {
@@ -41,7 +45,24 @@ export function subscribeThumbnails(callback) {
       snap.docs.forEach((d) => {
         const data = d.data() || {};
         const img = data.src || data.url || '';
-        if (img) map[d.id] = img;
+        const price =
+          data.price !== undefined && data.price !== null && data.price !== ''
+            ? Number(data.price)
+            : null;
+        const strikePrice =
+          data.strikePrice !== undefined &&
+          data.strikePrice !== null &&
+          data.strikePrice !== ''
+            ? Number(data.strikePrice)
+            : null;
+
+        if (img || price !== null || strikePrice !== null) {
+          map[d.id] = {
+            src: img,
+            price,
+            strikePrice,
+          };
+        }
       });
       callback(map);
     },
@@ -58,7 +79,11 @@ export function subscribePayments(callback) {
     (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => toTime(b.createdAt || b.updatedAt) - toTime(a.createdAt || a.updatedAt));
+        .sort(
+          (a, b) =>
+            toTime(b.createdAt || b.updatedAt) -
+            toTime(a.createdAt || a.updatedAt)
+        );
       callback(list);
     },
     (err) => {
@@ -79,7 +104,9 @@ export function subscribeUserResults(userId, callback) {
     (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
+        .sort((a, b) =>
+          String(b.completedAt || '').localeCompare(String(a.completedAt || ''))
+        );
       callback(list);
     },
     () => callback([])
@@ -115,15 +142,24 @@ export async function saveUserProfileToCloud(userData) {
 
 export async function submitPaymentUTR(payment) {
   const id = payment.id || `pay-${Date.now()}`;
+  const email = String(
+    payment.userEmail || payment.email || payment.student || ''
+  ).trim();
+  const utr = String(payment.utr || '').trim();
+  if (!email) throw new Error('Email required');
+  if (!utr) throw new Error('UTR required');
+
   const payload = {
-    student: payment.student,
-    plan: payment.plan,
-    utr: payment.utr,
+    id,
+    student: payment.student || email,
+    userEmail: email,
+    plan: payment.plan || 'Annual Pass',
+    utr,
     status: 'Pending',
     createdAt: new Date().toISOString(),
   };
   await setDoc(doc(db, 'payments', id), payload);
-  return { id, ...payload };
+  return payload;
 }
 
 export async function saveTestToCloud(test) {
