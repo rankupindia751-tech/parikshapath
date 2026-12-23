@@ -12,6 +12,13 @@ import CbtTestEngine from './components/cbt/CbtTestEngine';
 import AuthModal from './components/auth/AuthModal';
 import ProfileModal from './components/auth/ProfileModal';
 import { auth, db, initAnalytics } from './firebase';
+import * as sscExamsModule from './data/sscExams';
+import {
+  buildPathForState,
+  findExamBySlug,
+  parseLocationPath,
+  syncSeoTags,
+} from './utils/seoRoutes';
 import {
   subscribeTests,
   subscribeThumbnails,
@@ -91,6 +98,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const examList = Array.isArray(sscExamsModule.sscExams)
+      ? sscExamsModule.sscExams
+      : Array.isArray(sscExamsModule.SSC_EXAMS)
+        ? sscExamsModule.SSC_EXAMS
+        : Array.isArray(sscExamsModule.default)
+          ? sscExamsModule.default
+          : [];
+
+    const applyUrl = () => {
+      const parsed = parseLocationPath(window.location.pathname);
+      setActiveTest(null);
+      setActivePage(parsed.page);
+      if (parsed.page === 'tests') {
+        setSelectedExam(
+          parsed.examSlug ? findExamBySlug(examList, parsed.examSlug) : null
+        );
+      } else {
+        setSelectedExam(null);
+      }
+    };
+
+    applyUrl();
+    window.addEventListener('popstate', applyUrl);
+    return () => window.removeEventListener('popstate', applyUrl);
+  }, []);
+
+  useEffect(() => {
+    syncSeoTags(activePage, selectedExam);
+  }, [activePage, selectedExam]);
+
+  useEffect(() => {
     const uid = user?.uid || user?.id;
     if (!uid) {
       setResults([]);
@@ -98,6 +136,17 @@ export default function App() {
     }
     return subscribeUserResults(uid, setResults);
   }, [user]);
+
+  const pushRoute = (page, exam = null) => {
+    const targetPath = buildPathForState(page, exam);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(
+        { page, examId: exam?.id || null },
+        '',
+        targetPath
+      );
+    }
+  };
 
   const handleNavigate = (page) => {
     if (page === 'auth' || page === 'login' || page === 'signup' || page === 'profile') {
@@ -109,6 +158,9 @@ export default function App() {
     setActivePage(page);
     if (page === 'home') {
       setSelectedExam(null);
+      pushRoute('home', null);
+    } else {
+      pushRoute(page, selectedExam);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -117,6 +169,7 @@ export default function App() {
     setActiveTest(null);
     setSelectedExam(exam);
     setActivePage('tests');
+    pushRoute('tests', exam);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -128,6 +181,7 @@ export default function App() {
   const handleExitTest = () => {
     setActiveTest(null);
     setActivePage('tests');
+    pushRoute('tests', selectedExam);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
