@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /login
+Disallow: /signup
+Disallow: /profile
+
+Sitemap: https://parikshapath.rankupindia751.workers.dev/sitemap.xml
